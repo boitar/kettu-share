@@ -1,0 +1,5411 @@
+// @ts-check
+/// <reference types="@kettuai/plugin-api" />
+// Generated cleanly (unminified, readable) by scripts/build.mjs from src/shared/card-core.js + src/main-core.js
+
+// ============================================================================
+// Kettu Share — Shared Pure-JS Card Core
+// Runs identically in QuickJS (sh.kettu/main.js), Browser UI, and Node tests.
+// Zero external dependencies, zero network requests, zero DOM assumptions.
+// ============================================================================
+
+const THEMES = [
+  { id: 'follow', name: '套用当前 Kettu 主题', enName: 'Follow Kettu Theme', dots: ['#faf9fc', '#6b5594'], full: true },
+  { id: 'light', name: '纯净浅色', enName: 'Pure Light', dots: ['#ffffff', '#d45a28'] },
+  { id: 'dark', name: '深色曜石', enName: 'Obsidian Dark', dots: ['#161619', '#eb7a47'] },
+  { id: 'wisteria-light', name: 'Wisteria 浅', enName: 'Wisteria Light', dots: ['#faf9fc', '#6b5594'] },
+  { id: 'wisteria-dark', name: 'Wisteria 深', enName: 'Wisteria Dark', dots: ['#19181e', '#b5a4d6'] },
+  { id: 'rose-dawn', name: 'Rosé Dawn', enName: 'Rosé Dawn', dots: ['#fffaf3', '#b4637a'] },
+  { id: 'rose-dark', name: 'Rosé Moon', enName: 'Rosé Moon', dots: ['#1f1d2e', '#ebbcba'] },
+  { id: 'tokyo-night', name: 'Tokyo Night', enName: 'Tokyo Night', dots: ['#1a1b26', '#7aa2f7'] },
+]
+
+const THEME_TOKENS = {
+  light: {
+    isDark: false,
+    canvasMatte: '#e8e7e4',
+    canvasGrad: 'linear-gradient(145deg, #eceae6 0%, #f7f6f4 55%, #e5e3de 100%)',
+    bg: '#ffffff',
+    bgChrome: '#fbfbfa',
+    bgSubtle: '#f4f3f0',
+    bgCode: '#f6f6f4',
+    bgUserBubble: '#f1f0ec',
+    bgQqUser: '#222226',
+    fgQqUser: '#ffffff',
+    bgQqBot: '#f4f4f6',
+    border: 'rgba(20, 20, 22, 0.1)',
+    borderSubtle: 'rgba(20, 20, 22, 0.06)',
+    text: '#18181b',
+    textSec: '#4b4b52',
+    textMuted: '#76767f',
+    accent: '#d45a28',
+    accentSoft: 'rgba(212, 90, 40, 0.1)',
+    shadow: '0 22px 54px -18px rgba(28, 25, 38, 0.18), 0 4px 14px -4px rgba(28, 25, 38, 0.06)',
+    stampBand: '#f2f3f5',
+    stampRule: 'rgba(20, 20, 22, 0.08)',
+    waxSeam: 'rgba(20, 20, 22, 0.11)',
+  },
+  dark: {
+    isDark: true,
+    canvasMatte: '#0c0c0e',
+    canvasGrad: 'linear-gradient(145deg, #1b1817 0%, #111114 55%, #17151a 100%)',
+    bg: '#161619',
+    bgChrome: '#1c1c20',
+    bgSubtle: '#222227',
+    bgCode: '#101013',
+    bgUserBubble: '#25252b',
+    bgQqUser: '#d96b38',
+    fgQqUser: '#ffffff',
+    bgQqBot: '#222228',
+    border: 'rgba(255, 255, 255, 0.09)',
+    borderSubtle: 'rgba(255, 255, 255, 0.055)',
+    text: '#f2f2f5',
+    textSec: '#b4b4be',
+    textMuted: '#82828e',
+    accent: '#eb7a47',
+    accentSoft: 'rgba(235, 122, 71, 0.16)',
+    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06)',
+    stampBand: '#18181d',
+    stampRule: 'rgba(255, 255, 255, 0.08)',
+    waxSeam: 'rgba(255, 255, 255, 0.1)',
+  },
+  'wisteria-light': {
+    isDark: false,
+    canvasMatte: '#ebe7f4',
+    canvasGrad: 'linear-gradient(145deg, #e3dcf1 0%, #f5f3fa 52%, #e8e1f5 100%)',
+    bg: '#ffffff',
+    bgChrome: '#faf9fc',
+    bgSubtle: '#f0edf6',
+    bgCode: '#f5f3f9',
+    bgUserBubble: '#ebe7f4',
+    bgQqUser: '#6b5594',
+    fgQqUser: '#ffffff',
+    bgQqBot: '#f3f1f7',
+    border: 'rgba(38, 32, 54, 0.105)',
+    borderSubtle: 'rgba(38, 32, 54, 0.06)',
+    text: '#1c1926',
+    textSec: '#4c465c',
+    textMuted: '#6e6781',
+    accent: '#6b5594',
+    accentSoft: 'rgba(107, 85, 148, 0.12)',
+    shadow: '0 22px 54px -18px rgba(28, 25, 38, 0.18), 0 4px 14px -4px rgba(28, 25, 38, 0.06)',
+    stampBand: '#f1eef7',
+    stampRule: 'rgba(38, 32, 54, 0.08)',
+    waxSeam: 'rgba(74, 58, 108, 0.14)',
+  },
+  'wisteria-dark': {
+    isDark: true,
+    canvasMatte: '#0d0c11',
+    canvasGrad: 'linear-gradient(145deg, #211c2d 0%, #131217 55%, #1c1828 100%)',
+    bg: '#19181e',
+    bgChrome: '#1e1c25',
+    bgSubtle: '#222029',
+    bgCode: '#0f0e14',
+    bgUserBubble: '#2a2636',
+    bgQqUser: '#7b67a0',
+    fgQqUser: '#ffffff',
+    bgQqBot: '#23212c',
+    border: 'rgba(232, 227, 245, 0.1)',
+    borderSubtle: 'rgba(232, 227, 245, 0.06)',
+    text: '#f0eef6',
+    textSec: '#b5b0c4',
+    textMuted: '#958fa8',
+    accent: '#b5a4d6',
+    accentSoft: 'rgba(181, 164, 214, 0.16)',
+    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(232, 227, 245, 0.07)',
+    stampBand: '#1b1922',
+    stampRule: 'rgba(232, 227, 245, 0.085)',
+    waxSeam: 'rgba(232, 227, 245, 0.11)',
+  },
+  'rose-dawn': {
+    isDark: false,
+    canvasMatte: '#f2e9e1',
+    canvasGrad: 'linear-gradient(145deg, #f2e4df 0%, #faf4ed 52%, #ebe1ea 100%)',
+    bg: '#fffaf3',
+    bgChrome: '#faf4ed',
+    bgSubtle: '#f2e9e1',
+    bgCode: '#f5eee6',
+    bgUserBubble: '#f2e9e1',
+    bgQqUser: '#907aa9',
+    fgQqUser: '#fffaf3',
+    bgQqBot: '#f4ece4',
+    border: 'rgba(70, 66, 97, 0.125)',
+    borderSubtle: 'rgba(70, 66, 97, 0.075)',
+    text: '#464261',
+    textSec: '#605c79',
+    textMuted: '#797593',
+    accent: '#b4637a',
+    accentSoft: 'rgba(180, 99, 122, 0.12)',
+    shadow: '0 22px 54px -18px rgba(70, 66, 97, 0.15), 0 4px 14px -4px rgba(70, 66, 97, 0.06)',
+    stampBand: '#f4ece3',
+    stampRule: 'rgba(70, 66, 97, 0.09)',
+    waxSeam: 'rgba(70, 66, 97, 0.13)',
+  },
+  'rose-dark': {
+    isDark: true,
+    canvasMatte: '#12101a',
+    canvasGrad: 'linear-gradient(145deg, #2a2135 0%, #191724 55%, #241f36 100%)',
+    bg: '#1f1d2e',
+    bgChrome: '#242136',
+    bgSubtle: '#26233a',
+    bgCode: '#171522',
+    bgUserBubble: '#2e2b41',
+    bgQqUser: '#c4a7e7',
+    fgQqUser: '#191724',
+    bgQqBot: '#27243b',
+    border: 'rgba(224, 222, 244, 0.11)',
+    borderSubtle: 'rgba(224, 222, 244, 0.075)',
+    text: '#e0def4',
+    textSec: '#a6a2c2',
+    textMuted: '#908caa',
+    accent: '#ebbcba',
+    accentSoft: 'rgba(235, 188, 186, 0.15)',
+    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(224, 222, 244, 0.07)',
+    stampBand: '#211e31',
+    stampRule: 'rgba(224, 222, 244, 0.09)',
+    waxSeam: 'rgba(224, 222, 244, 0.11)',
+  },
+  'tokyo-night': {
+    isDark: true,
+    canvasMatte: '#101118',
+    canvasGrad: 'linear-gradient(145deg, #1f2438 0%, #16161e 55%, #1d1e33 100%)',
+    bg: '#1a1b26',
+    bgChrome: '#202330',
+    bgSubtle: '#24283b',
+    bgCode: '#14151e',
+    bgUserBubble: '#292e42',
+    bgQqUser: '#7aa2f7',
+    fgQqUser: '#14151e',
+    bgQqBot: '#24283b',
+    border: 'rgba(192, 202, 245, 0.115)',
+    borderSubtle: 'rgba(192, 202, 245, 0.075)',
+    text: '#c0caf5',
+    textSec: '#a9b1d6',
+    textMuted: '#787c99',
+    accent: '#7aa2f7',
+    accentSoft: 'rgba(122, 162, 247, 0.15)',
+    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(192, 202, 245, 0.07)',
+    stampBand: '#1c1e2b',
+    stampRule: 'rgba(192, 202, 245, 0.09)',
+    waxSeam: 'rgba(192, 202, 245, 0.11)',
+  },
+}
+
+const DEBOSS_PALETTES = {
+  light: {
+    face: '#E2E3E7',
+    subFace: '#DFE0E5',
+    shadow: 'rgba(0, 0, 0, 0.22)',
+    hi: 'rgba(255, 255, 255, 0.92)',
+    rule: 'rgba(0, 0, 0, 0.11)',
+    dy: 0.9,
+    sigma: 0.65,
+    isDark: false,
+  },
+  'wisteria-light': {
+    face: '#E0DAE9',
+    subFace: '#DED8E8',
+    shadow: 'rgba(28, 20, 46, 0.24)',
+    hi: 'rgba(255, 255, 255, 0.94)',
+    rule: 'rgba(54, 42, 82, 0.12)',
+    dy: 0.9,
+    sigma: 0.65,
+    isDark: false,
+  },
+  'rose-dawn': {
+    face: '#E4D8CC',
+    subFace: '#E2D6CA',
+    shadow: 'rgba(52, 42, 68, 0.23)',
+    hi: 'rgba(255, 252, 248, 0.94)',
+    rule: 'rgba(70, 66, 97, 0.12)',
+    dy: 0.9,
+    sigma: 0.65,
+    isDark: false,
+  },
+  dark: {
+    face: '#0A0A0D',
+    subFace: '#0D0D11',
+    shadow: 'rgba(0, 0, 0, 0.92)',
+    hi: 'rgba(255, 255, 255, 0.24)',
+    rule: 'rgba(255, 255, 255, 0.09)',
+    dy: 0.9,
+    sigma: 0.58,
+    isDark: true,
+  },
+  'wisteria-dark': {
+    face: '#0B0A10',
+    subFace: '#0E0D14',
+    shadow: 'rgba(0, 0, 0, 0.94)',
+    hi: 'rgba(232, 227, 245, 0.25)',
+    rule: 'rgba(232, 227, 245, 0.10)',
+    dy: 0.9,
+    sigma: 0.58,
+    isDark: true,
+  },
+  'rose-dark': {
+    face: '#100E19',
+    subFace: '#141120',
+    shadow: 'rgba(0, 0, 0, 0.92)',
+    hi: 'rgba(235, 226, 246, 0.24)',
+    rule: 'rgba(224, 222, 244, 0.10)',
+    dy: 0.9,
+    sigma: 0.58,
+    isDark: true,
+  },
+  'tokyo-night': {
+    face: '#0B0C14',
+    subFace: '#0E101A',
+    shadow: 'rgba(0, 0, 0, 0.94)',
+    hi: 'rgba(192, 202, 245, 0.25)',
+    rule: 'rgba(192, 202, 245, 0.10)',
+    dy: 0.9,
+    sigma: 0.58,
+    isDark: true,
+  },
+}
+
+const DEPTH_MULT = {
+  subtle: { dy: 0.78, sigma: 0.82, sh: 0.78, hi: 0.82 },
+  crisp: { dy: 1.0, sigma: 1.0, sh: 1.0, hi: 1.0 },
+  deep: { dy: 1.32, sigma: 1.18, sh: 1.32, hi: 1.18 },
+}
+
+const WAX_PIGMENTS = [
+  {
+    id: 'burgundy',
+    name: '酒红',
+    enName: 'Burgundy',
+    swatch: '#8f2232',
+    light: '#c94c5f',
+    mid: '#922334',
+    deep: '#57101b',
+    well: '#671522',
+    rimHi: 'rgba(255, 222, 226, 0.52)',
+    embossHi: 'rgba(255, 210, 216, 0.72)',
+    embossSh: 'rgba(34, 2, 8, 0.82)',
+    foxFill: '#b53a4c',
+  },
+  {
+    id: 'wisteria',
+    name: '紫藤',
+    enName: 'Wisteria',
+    swatch: '#654b8c',
+    light: '#9c7fc9',
+    mid: '#674d8f',
+    deep: '#392657',
+    well: '#473069',
+    rimHi: 'rgba(242, 232, 255, 0.52)',
+    embossHi: 'rgba(235, 222, 255, 0.72)',
+    embossSh: 'rgba(20, 10, 36, 0.82)',
+    foxFill: '#8669b3',
+  },
+  {
+    id: 'bronze',
+    name: '古铜',
+    enName: 'Bronze',
+    swatch: '#8b6a3e',
+    light: '#cca46d',
+    mid: '#8f6d40',
+    deep: '#4e3719',
+    well: '#634824',
+    rimHi: 'rgba(255, 242, 208, 0.55)',
+    embossHi: 'rgba(255, 234, 186, 0.75)',
+    embossSh: 'rgba(32, 18, 5, 0.80)',
+    foxFill: '#b48d57',
+  },
+  {
+    id: 'pine',
+    name: '松绿',
+    enName: 'Pine',
+    swatch: '#2a5a4e',
+    light: '#4f9180',
+    mid: '#2b5e51',
+    deep: '#122e27',
+    well: '#1a3e35',
+    rimHi: 'rgba(210, 250, 238, 0.48)',
+    embossHi: 'rgba(196, 242, 228, 0.68)',
+    embossSh: 'rgba(6, 20, 15, 0.84)',
+    foxFill: '#418070',
+  },
+  {
+    id: 'obsidian',
+    name: '黑曜',
+    enName: 'Obsidian',
+    swatch: '#2c2b33',
+    light: '#5c5a6a',
+    mid: '#2e2d36',
+    deep: '#100f14',
+    well: '#1a1920',
+    rimHi: 'rgba(240, 238, 252, 0.44)',
+    embossHi: 'rgba(232, 228, 248, 0.64)',
+    embossSh: 'rgba(0, 0, 0, 0.90)',
+    foxFill: '#494756',
+  },
+]
+
+const CURRENCIES = [
+  { code: 'USD', symbol: '$', name: '仅美元', enName: 'USD only', rate: 1, decimals: 2 },
+  { code: 'CNY', symbol: '¥', name: '人民币', enName: 'CNY', rate: 7.26, decimals: 2 },
+  { code: 'JPY', symbol: '¥', name: '日元', enName: 'JPY', rate: 156.5, decimals: 0 },
+  { code: 'EUR', symbol: '€', name: '欧元', enName: 'EUR', rate: 0.92, decimals: 2 },
+  { code: 'HKD', symbol: 'HK$', name: '港币', enName: 'HKD', rate: 7.78, decimals: 2 },
+  { code: 'TWD', symbol: 'NT$', name: '新台币', enName: 'TWD', rate: 32.4, decimals: 1 },
+]
+
+const SLOGAN_PRESETS = [
+  { main: 'SHARED VIA KETTU', sub: 'WHERE THOUGHTS BECOME ACTION' },
+  { main: 'SHARED BY KETTU', sub: 'CONVERSATIONS WORTH KEEPING' },
+  { main: 'CRAFTED WITH KETTU', sub: 'FROM DIALOGUE TO CRAFT' },
+  { main: 'DISTILLED IN KETTU', sub: 'INTELLIGENCE, COMPOSED.' },
+  { main: 'FORGED IN KETTU', sub: '思想落笔，步步成章' },
+]
+
+// Official Kettu Fox Bezier geometry (brand/fox.svg)
+// Native bounding box: x=[297..943] (w=646), y=[324..930] (h=606)
+const KETTU_OFFICIAL = {
+  earLeft:
+    'M 328 324.5 C 353 323.5 493.8 388.3 559.5 494.5 C 526 560.5 425 635.5 350.5 638.5 C 311.5 583.8 292.6 489.2 300 408 C 307.2 358.1 316.5 325.1 328 324.5 Z',
+  earRight:
+    'M 912 324.5 C 887 323.5 746.2 388.3 680.5 494.5 C 714 560.5 815 635.5 889.5 638.5 C 928.5 583.8 947.4 489.2 940 408 C 932.8 358.1 923.5 325.1 912 324.5 Z',
+  forehead:
+    'M 362 633 C 417.3 543.8 521.9 488 620 488 C 718.1 488 822.7 543.8 878 633 C 882 651 861.6 709.9 847.6 719.9 C 786.5 754.8 730.1 804.6 687.6 847.9 C 657.2 879.4 630 928 620 928 C 610 928 582.8 879.4 552.4 847.9 C 509.9 804.6 453.5 754.8 392.4 719.9 C 378.4 709.9 358 651 362 633 Z',
+  cheekLeft:
+    'M 360.5 624.5 C 413.1 605.5 475.4 636.9 512.5 675.5 C 589.4 755.3 595 844.1 620 922 L 624 925 L 626.9 928.8 C 622.9 929.5 623 929.5 620 929.5 C 590.6 929.5 568.5 890.1 539.5 860.5 C 497.5 817.6 443.1 769.4 383.5 735.5 C 359.9 722.1 339.5 712.3 323.5 700.5 C 306.7 688.1 309.8 670 319.5 657.5 C 330.1 643.8 345.8 629.8 360.5 624.5 Z',
+  cheekRight:
+    'M 879.5 624.5 C 826.9 605.5 764.6 636.9 727.5 675.5 C 650.6 755.3 645 844.1 620 922 L 616 925 L 613.1 928.8 C 617.1 929.5 617 929.5 620 929.5 C 649.4 929.5 671.5 890.1 700.5 860.5 C 742.5 817.6 796.9 769.4 856.5 735.5 C 880.1 722.1 900.5 712.3 916.5 700.5 C 933.3 688.1 930.2 670 920.5 657.5 C 909.9 643.8 894.2 629.8 879.5 624.5 Z',
+  domeSeam: 'M 362 633 C 417.3 543.8 521.9 488 620 488 C 718.1 488 822.7 543.8 878 633',
+  cheekSeamL: 'M 360.5 624.5 C 413.1 605.5 475.4 636.9 512.5 675.5 C 589.4 755.3 595 844.1 620 922',
+  cheekSeamR: 'M 879.5 624.5 C 826.9 605.5 764.6 636.9 727.5 675.5 C 650.6 755.3 645 844.1 620 922',
+  earOuterL: 'M 350.5 638.5 C 311.5 583.8 292.6 489.2 300 408 C 307.2 358.1 316.5 325.1 328 324.5 C 353 323.5 493.8 388.3 559.5 494.5',
+  earOuterR: 'M 889.5 638.5 C 928.5 583.8 947.4 489.2 940 408 C 932.8 358.1 923.5 325.1 912 324.5 C 887 323.5 746.2 388.3 680.5 494.5',
+  earInnerCreaseL: 'M 328 324.5 C 378 368 421 442 448 530',
+  earInnerCreaseR: 'M 912 324.5 C 862 368 819 442 792 530',
+  cheekOuterL: 'M 360.5 624.5 C 345.8 629.8 330.1 643.8 319.5 657.5 C 309.8 670 306.7 688.1 323.5 700.5 C 339.5 712.3 359.9 722.1 383.5 735.5 C 443.1 769.4 497.5 817.6 539.5 860.5 C 568.5 890.1 590.6 929.5 620 929.5',
+  cheekOuterR: 'M 879.5 624.5 C 894.2 629.8 909.9 643.8 920.5 657.5 C 930.2 670 933.3 688.1 916.5 700.5 C 900.5 712.3 880.1 722.1 856.5 735.5 C 796.9 769.4 742.5 817.6 700.5 860.5 C 671.5 890.1 649.4 929.5 620 929.5',
+}
+
+const DEFAULT_PREFS = {
+  theme: 'follow',
+  backdrop: 'matte',
+  width: 640,
+  font: 'sans',
+  tableOverflow: 'auto-card',
+  codeOverflow: 'wrap',
+  titleBar: 'auto',
+  showIdentity: true,
+  layout: 'kettu',
+  showAvatars: true,
+  botName: '',
+  userName: 'You',
+  botAvatarDataUrl: '',
+  botAvatars: {},
+  userAvatarDataUrl: '',
+  showTools: false,
+  showWorkflowRibbon: true,
+  showMeta: true,
+  metaPlacement: 'exif',
+  showAgent: true,
+  showModel: true,
+  showEffort: true,
+  showDuration: true,
+  showTps: true,
+  showTokens: true,
+  tokenFormat: 'compact',
+  showCost: true,
+  currency: 'USD',
+  currencyMode: 'both',
+  fxRates: {
+    USD: 1,
+    CNY: 7.26,
+    JPY: 156.5,
+    EUR: 0.92,
+    HKD: 7.78,
+    TWD: 32.4,
+  },
+  showImprint: true,
+  stampStyle: 'deboss',
+  stampDepth: 'crisp',
+  waxColor: 'burgundy',
+  imprintTitle: 'SHARED VIA KETTU',
+  imprintSub: 'WHERE THOUGHTS BECOME ACTION',
+  showStampDate: true,
+  format: 'png',
+  pngScale: '2',
+  pdfMode: 'long',
+  artifactAutoOpen: 'open',
+  htmlSelf: 'single',
+  mdStyle: 'quote',
+}
+
+const FONT_STACK_UI = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif'
+const FONT_STACK_SERIF = '"Songti SC", "STSong", "Noto Serif CJK SC", Georgia, "Times New Roman", serif'
+const FONT_STACK_STAMP = 'Didot, "Bodoni MT", "Times New Roman", "Songti SC", Georgia, serif'
+const FONT_STACK_MONO = '"SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+
+function isZhLocale(locale) {
+  if (!locale) return true
+  return String(locale).toLowerCase().startsWith('zh')
+}
+
+function resolveBotAvatarKey(context, prefs) {
+  const botId = context && typeof context.botId === 'string' ? context.botId.trim() : ''
+  if (botId) return botId.slice(0, 64)
+  const rawName =
+    (context && typeof context.botName === 'string' && context.botName.trim()) ||
+    (prefs && typeof prefs.botName === 'string' && prefs.botName.trim()) ||
+    ''
+  return rawName ? rawName.toLowerCase().slice(0, 64) : ''
+}
+
+function resolveBotAvatarDataUrl(context, prefs) {
+  if (!prefs || typeof prefs !== 'object') return ''
+  const map =
+    prefs.botAvatars && typeof prefs.botAvatars === 'object' && !Array.isArray(prefs.botAvatars)
+      ? prefs.botAvatars
+      : null
+  const key = resolveBotAvatarKey(context, prefs)
+  if (map && key && Object.prototype.hasOwnProperty.call(map, key)) {
+    return typeof map[key] === 'string' ? map[key] : ''
+  }
+  const hasPerBotEntries = Boolean(map && Object.keys(map).length > 0)
+  if (!hasPerBotEntries && typeof prefs.botAvatarDataUrl === 'string' && prefs.botAvatarDataUrl) {
+    return prefs.botAvatarDataUrl
+  }
+  return ''
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function scaleRgba(rgbaStr, mult) {
+  const m = String(rgbaStr).match(/rgba\(([^,]+),([^,]+),([^,]+),([^)]+)\)/)
+  if (!m) return rgbaStr
+  const a = Math.max(0.04, Math.min(0.98, parseFloat(m[4]) * mult))
+  return `rgba(${m[1].trim()},${m[2].trim()},${m[3].trim()},${a.toFixed(3)})`
+}
+
+function formatDateStamp(ts) {
+  const d = ts ? new Date(ts) : new Date()
+  if (Number.isNaN(d.getTime())) return 'KETTU.SH'
+  const y = d.getFullYear()
+  const mo = String(d.getMonth() + 1).padStart(2, '0')
+  const da = String(d.getDate()).padStart(2, '0')
+  return `${y}.${mo}.${da} · KETTU.SH`
+}
+
+function formatShortTime(ts) {
+  if (!ts) return ''
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+function formatDuration(sec) {
+  if (sec == null || !Number.isFinite(sec) || sec <= 0) return ''
+  const total = Math.round(sec)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`
+}
+
+function formatTok(n) {
+  if (n == null || !Number.isFinite(n) || n < 0) return ''
+  if (n >= 1000000) return `${(n / 1000000).toFixed(2)}M`
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
+  return String(Math.round(n))
+}
+
+function getAgentBadgeMeta(agentName) {
+  const raw = String(agentName || '').trim()
+  const n = raw.toLowerCase()
+  if (n.includes('claude')) return { abbr: 'CC', cls: 'is-claude', label: 'Claude Code' }
+  if (n.includes('codex')) return { abbr: 'CX', cls: 'is-codex', label: 'Codex' }
+  if (n.includes('antigravity') || n.includes('gemini')) {
+    return { abbr: 'AG', cls: 'is-antigravity', label: 'Antigravity' }
+  }
+  if (n.includes('pi')) return { abbr: 'PI', cls: 'is-antigravity', label: 'Pi' }
+  if (!raw) return { abbr: 'AI', cls: 'is-antigravity', label: 'Agent' }
+  const clean = raw.split('~')[0]
+  const abbr = clean.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'AI'
+  return { abbr, cls: 'is-antigravity', label: clean }
+}
+
+function getCostParts(usd, opts) {
+  if (usd == null || !Number.isFinite(usd) || !(opts && opts.showCost)) return null
+  const currency = (opts && opts.currency) || 'USD'
+  const currencyMode = (opts && opts.currencyMode) || 'both'
+  const usdStr = `$${usd.toFixed(usd >= 10 ? 2 : usd >= 0.01 ? 2 : 3)}`
+  if (currency === 'USD') {
+    return { primary: usdStr, secondary: 'USD', code: 'USD' }
+  }
+  const curr = CURRENCIES.find((c) => c.code === currency) || CURRENCIES[0]
+  const customRate = opts && opts.fxRates && Number(opts.fxRates[currency])
+  const rate = customRate > 0 ? customRate : curr.rate
+  const val = usd * rate
+  const targetStr = `${curr.symbol}${val.toFixed(curr.decimals)}`
+  if (currencyMode === 'target') {
+    return { primary: targetStr, secondary: curr.code, code: curr.code }
+  }
+  return { primary: usdStr, secondary: `≈ ${targetStr}`, slashSecondary: targetStr, code: curr.code }
+}
+
+function clampByte(n) {
+  return Math.max(0, Math.min(255, Math.round(n)))
+}
+
+function parseCssColor(raw) {
+  const s = String(raw || '').trim()
+  if (!s) return null
+  if (s[0] === '#') {
+    const hex = s.slice(1)
+    if (hex.length === 3 || hex.length === 4) {
+      const r = parseInt(hex[0] + hex[0], 16)
+      const g = parseInt(hex[1] + hex[1], 16)
+      const b = parseInt(hex[2] + hex[2], 16)
+      const a = hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return { r, g, b, a }
+    } else if (hex.length === 6 || hex.length === 8) {
+      const r = parseInt(hex.slice(0, 2), 16)
+      const g = parseInt(hex.slice(2, 4), 16)
+      const b = parseInt(hex.slice(4, 6), 16)
+      const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return { r, g, b, a }
+    }
+    return null
+  }
+  const fn = s.match(/^rgba?\(\s*([^)]+)\s*\)$/i)
+  if (fn) {
+    const parts = fn[1].replace(/\s*\/\s*/, ',').split(/[\s,]+/).filter(Boolean)
+    if (parts.length >= 3) {
+      const parseCh = (v) => (v.endsWith('%') ? (parseFloat(v) / 100) * 255 : parseFloat(v))
+      const r = parseCh(parts[0])
+      const g = parseCh(parts[1])
+      const b = parseCh(parts[2])
+      const a = parts[3] !== undefined ? (parts[3].endsWith('%') ? parseFloat(parts[3]) / 100 : parseFloat(parts[3])) : 1
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        return {
+          r: clampByte(r),
+          g: clampByte(g),
+          b: clampByte(b),
+          a: Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1,
+        }
+      }
+    }
+  }
+  return null
+}
+
+function rgbToHex(r, g, b) {
+  const h = (n) => clampByte(n).toString(16).padStart(2, '0')
+  return `#${h(r)}${h(g)}${h(b)}`
+}
+
+function mixCssColors(baseStr, targetStr, weight) {
+  const w = Math.max(0, Math.min(1, Number(weight) || 0))
+  const c1 = parseCssColor(baseStr)
+  const c2 = parseCssColor(targetStr)
+  if (!c1 && !c2) return '#808080'
+  if (!c1) return rgbToHex(c2.r, c2.g, c2.b)
+  if (!c2) return rgbToHex(c1.r, c1.g, c1.b)
+  return rgbToHex(c1.r + (c2.r - c1.r) * w, c1.g + (c2.g - c1.g) * w, c1.b + (c2.b - c1.b) * w)
+}
+
+function withCssAlpha(colorStr, alpha, fallbackRgba) {
+  const a = Math.max(0, Math.min(1, Number(alpha)))
+  const c = parseCssColor(colorStr)
+  if (!c) return fallbackRgba || `rgba(128, 128, 128, ${a.toFixed(3)})`
+  return `rgba(${c.r}, ${c.g}, ${c.b}, ${a.toFixed(3)})`
+}
+
+function relativeLuminance(rgb) {
+  if (!rgb) return 0.5
+  const ch = (v) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  }
+  return 0.2126 * ch(rgb.r) + 0.7152 * ch(rgb.g) + 0.0722 * ch(rgb.b)
+}
+
+function readHostTokenValue(hostTokens, names) {
+  if (!hostTokens || typeof hostTokens !== 'object') return ''
+  for (let i = 0; i < names.length; i++) {
+    const k = names[i]
+    const v1 = hostTokens[k]
+    if (typeof v1 === 'string' && v1.trim()) return v1.trim()
+    const alt = k.startsWith('--') ? k.slice(2) : `--${k}`
+    const v2 = hostTokens[alt]
+    if (typeof v2 === 'string' && v2.trim()) return v2.trim()
+  }
+  return ''
+}
+
+function buildHostCardTheme(hostMode, hostTokens) {
+  if (!hostTokens || typeof hostTokens !== 'object') return null
+  const rawBg = readHostTokenValue(hostTokens, ['--bg-surface', '--bg-raised', '--bg-app'])
+  const rawApp = readHostTokenValue(hostTokens, ['--bg-app', '--bg-surface'])
+  const rawSubtle = readHostTokenValue(hostTokens, ['--bg-subtle', '--bg-hover'])
+  const rawHover = readHostTokenValue(hostTokens, ['--bg-hover', '--bg-subtle'])
+  const rawCode = readHostTokenValue(hostTokens, ['--bg-code-block'])
+  const rawText = readHostTokenValue(hostTokens, ['--text-primary'])
+  const rawTextSec = readHostTokenValue(hostTokens, ['--text-secondary'])
+  const rawTextMuted = readHostTokenValue(hostTokens, ['--text-tertiary'])
+  const rawAccent = readHostTokenValue(hostTokens, ['--primary-from', '--accent', '--primary'])
+  const rawAccentFg = readHostTokenValue(hostTokens, ['--primary-foreground'])
+  const rawBorder = readHostTokenValue(hostTokens, ['--border-default'])
+  const rawBorderSubtle = readHostTokenValue(hostTokens, ['--border-subtle'])
+
+  // Need at least one parseable host color to activate dynamic host theme
+  const parsedProbe = parseCssColor(rawBg) || parseCssColor(rawApp) || parseCssColor(rawAccent) || parseCssColor(rawText)
+  if (!parsedProbe) return null
+
+  const bgProbe = parseCssColor(rawBg) || parseCssColor(rawApp)
+  const inferredDark = bgProbe ? relativeLuminance(bgProbe) < 0.24 : false
+  const isDark = hostMode === 'dark' ? true : hostMode === 'light' ? false : inferredDark
+  const base = THEME_TOKENS[isDark ? 'dark' : 'light']
+
+  const bg = parseCssColor(rawBg) ? rawBg : base.bg
+  const bgApp = parseCssColor(rawApp) ? rawApp : isDark ? mixCssColors(bg, '#000000', 0.14) : mixCssColors(bg, '#000000', 0.025)
+  const bgSubtle = parseCssColor(rawSubtle)
+    ? rawSubtle
+    : isDark
+      ? mixCssColors(bg, '#ffffff', 0.06)
+      : mixCssColors(bg, '#000000', 0.045)
+  const bgHover = parseCssColor(rawHover)
+    ? rawHover
+    : isDark
+      ? mixCssColors(bgSubtle, '#ffffff', 0.06)
+      : mixCssColors(bgSubtle, '#000000', 0.04)
+  const bgChrome = isDark
+    ? mixCssColors(bg, bgSubtle, 0.42)
+    : parseCssColor(rawApp)
+      ? mixCssColors(bg, bgApp, 0.72)
+      : mixCssColors(bg, bgSubtle, 0.35)
+  const bgCode = parseCssColor(rawCode)
+    ? rawCode
+    : isDark
+      ? mixCssColors(bg, '#000000', 0.28)
+      : mixCssColors(bg, bgSubtle, 0.55)
+  const text = parseCssColor(rawText) ? rawText : base.text
+  const textSec = parseCssColor(rawTextSec)
+    ? rawTextSec
+    : mixCssColors(text, bg, isDark ? 0.28 : 0.26)
+  const textMuted = parseCssColor(rawTextMuted)
+    ? rawTextMuted
+    : mixCssColors(text, bg, isDark ? 0.46 : 0.45)
+  const accent = parseCssColor(rawAccent) ? rawAccent : base.accent
+  const accentRgb = parseCssColor(accent)
+  const fgQqUser = parseCssColor(rawAccentFg)
+    ? rawAccentFg
+    : relativeLuminance(accentRgb) > 0.46
+      ? '#141418'
+      : '#ffffff'
+  const border = parseCssColor(rawBorder) ? rawBorder : withCssAlpha(text, isDark ? 0.11 : 0.11, base.border)
+  const borderSubtle = parseCssColor(rawBorderSubtle)
+    ? rawBorderSubtle
+    : withCssAlpha(text, isDark ? 0.065 : 0.065, base.borderSubtle)
+  const accentSoft = withCssAlpha(accent, isDark ? 0.16 : 0.12, base.accentSoft)
+
+  const bgUserBubble = parseCssColor(rawHover)
+    ? mixCssColors(bgHover, accent, isDark ? 0.08 : 0.05)
+    : mixCssColors(bgSubtle, accent, isDark ? 0.12 : 0.07)
+  const canvasMatte = isDark ? mixCssColors(bgApp, '#000000', 0.30) : mixCssColors(bgSubtle, bgApp, 0.48)
+  const canvasGrad = isDark
+    ? `linear-gradient(145deg, ${mixCssColors(bg, accent, 0.12)} 0%, ${mixCssColors(bgApp, '#000000', 0.28)} 55%, ${mixCssColors(bgSubtle, accent, 0.10)} 100%)`
+    : `linear-gradient(145deg, ${mixCssColors(bgSubtle, accent, 0.10)} 0%, ${mixCssColors(bg, bgApp, 0.50)} 54%, ${mixCssColors(bgSubtle, accent, 0.08)} 100%)`
+
+  // Cotton paper stamp band subtly tinted by host surface & subtle tone
+  const stampBand = isDark ? mixCssColors(bg, '#000000', 0.08) : mixCssColors(bg, bgSubtle, 0.64)
+  const stampRule = borderSubtle
+  const waxSeam = withCssAlpha(text, isDark ? 0.115 : 0.13, base.waxSeam)
+  const shadow = isDark
+    ? `0 28px 64px -18px rgba(0, 0, 0, 0.68), 0 0 0 1px ${withCssAlpha(text, 0.07, 'rgba(255,255,255,0.07)')}`
+    : `0 22px 54px -18px ${withCssAlpha(mixCssColors(text, '#000000', 0.35), 0.18, 'rgba(20,20,28,0.18)')}, 0 4px 14px -4px ${withCssAlpha(text, 0.06, 'rgba(20,20,28,0.06)')}`
+
+  const tokens = {
+    isDark,
+    canvasMatte,
+    canvasGrad,
+    bg,
+    bgChrome,
+    bgSubtle,
+    bgCode,
+    bgUserBubble,
+    bgQqUser: accent,
+    fgQqUser,
+    bgQqBot: bgSubtle,
+    border,
+    borderSubtle,
+    text,
+    textSec,
+    textMuted,
+    accent,
+    accentSoft,
+    shadow,
+    stampBand,
+    stampRule,
+    waxSeam,
+  }
+
+  // Eros-FE blind-deboss palette derived mathematically from stampBand so the recessed face
+  // sits naturally one tactile step deeper than the paper in ANY light or dark host theme.
+  const deboss = isDark
+    ? {
+        face: mixCssColors(stampBand, '#000000', 0.46),
+        subFace: mixCssColors(stampBand, '#000000', 0.36),
+        shadow: 'rgba(0, 0, 0, 0.93)',
+        hi: withCssAlpha(text, 0.24, 'rgba(255, 255, 255, 0.24)'),
+        rule: withCssAlpha(text, 0.10, 'rgba(255, 255, 255, 0.10)'),
+        dy: 0.9,
+        sigma: 0.58,
+        isDark: true,
+      }
+    : {
+        face: mixCssColors(stampBand, text, 0.10),
+        subFace: mixCssColors(stampBand, text, 0.12),
+        shadow: withCssAlpha(mixCssColors(text, '#000000', 0.40), 0.23, 'rgba(0, 0, 0, 0.23)'),
+        hi: 'rgba(255, 255, 255, 0.93)',
+        rule: withCssAlpha(text, 0.12, 'rgba(0, 0, 0, 0.12)'),
+        dy: 0.9,
+        sigma: 0.65,
+        isDark: false,
+      }
+
+  return { id: 'host', tokens, deboss }
+}
+
+function buildThemeCssVarsRecord(tokens) {
+  const t = tokens || THEME_TOKENS.light
+  return {
+    '--c-canvas-matte': t.canvasMatte,
+    '--c-canvas-grad': t.canvasGrad,
+    '--c-bg': t.bg,
+    '--c-bg-chrome': t.bgChrome,
+    '--c-bg-subtle': t.bgSubtle,
+    '--c-bg-code': t.bgCode,
+    '--c-bg-user-bubble': t.bgUserBubble,
+    '--c-bg-qq-user': t.bgQqUser,
+    '--c-fg-qq-user': t.fgQqUser,
+    '--c-bg-qq-bot': t.bgQqBot,
+    '--c-border': t.border,
+    '--c-border-subtle': t.borderSubtle,
+    '--c-text': t.text,
+    '--c-text-sec': t.textSec,
+    '--c-text-muted': t.textMuted,
+    '--c-accent': t.accent,
+    '--c-accent-soft': t.accentSoft,
+    '--c-shadow': t.shadow,
+    '--c-stamp-band': t.stampBand,
+    '--c-stamp-rule': t.stampRule,
+    '--c-wax-seam': t.waxSeam,
+  }
+}
+
+function resolveCardThemeBundle(themeId, hostMode, hostTokens) {
+  if (!themeId || themeId === 'follow' || themeId === 'host') {
+    const dynamic = buildHostCardTheme(hostMode, hostTokens)
+    if (dynamic) return dynamic
+    const fallbackId = hostMode === 'dark' ? 'dark' : 'light'
+    return {
+      id: fallbackId,
+      tokens: THEME_TOKENS[fallbackId],
+      deboss: DEBOSS_PALETTES[fallbackId],
+    }
+  }
+  const id = THEME_TOKENS[themeId] ? themeId : hostMode === 'dark' ? 'dark' : 'light'
+  return {
+    id,
+    tokens: THEME_TOKENS[id],
+    deboss: DEBOSS_PALETTES[id],
+  }
+}
+
+function resolveEffectiveTheme(themeId, hostMode, hostTokens) {
+  return resolveCardThemeBundle(themeId, hostMode, hostTokens).id
+}
+
+// ============================================================================
+// Pure-JS Markdown Parser (Tables, Code Fences, Diff Tinting, Inline Formatting)
+// ============================================================================
+
+function renderInlineMarkdown(text) {
+  let out = escapeHtml(text)
+  const codeSpans = []
+  out = out.replace(/`([^`\n]+)`/g, (_, code) => {
+    const idx = codeSpans.length
+    codeSpans.push(`<code>${code}</code>`)
+    return `\u0000CODE${idx}\u0000`
+  })
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, (_, label, url) => {
+    return `<span class="c-link" data-href="${url}">${label}</span>`
+  })
+  out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+  out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
+  out = out.replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+  out = out.replace(/(^|[^*\w])\*([^*\n]+)\*(?=[^*\w]|$)/g, '$1<em>$2</em>')
+  out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSpans[Number(idx)] || '')
+  return out
+}
+
+function isTableSeparatorLine(line) {
+  const trimmed = line.trim()
+  if (!trimmed.includes('|') || !trimmed.includes('-')) return false
+  const stripped = trimmed.replace(/^\|/, '').replace(/\|$/, '')
+  const cells = stripped.split('|')
+  if (cells.length < 2) return false
+  return cells.every((cell) => /^\s*:?-{2,}:?\s*$/.test(cell))
+}
+
+function splitTableRow(line) {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '')
+  const cells = []
+  let cur = ''
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
+      cur += '|'
+      i++
+    } else if (trimmed[i] === '|') {
+      cells.push(cur.trim())
+      cur = ''
+    } else {
+      cur += trimmed[i]
+    }
+  }
+  cells.push(cur.trim())
+  return cells
+}
+
+function detectDiffCode(lang, codeText) {
+  const l = String(lang || '').toLowerCase()
+  if (l === 'diff' || l === 'patch') return true
+  if (l) return false
+  const lines = codeText.split('\n').slice(0, 12)
+  let hasHeader = false
+  let hasHunk = false
+  for (const line of lines) {
+    if (line.startsWith('--- ') || line.startsWith('+++ ')) hasHeader = true
+    if (line.startsWith('@@ ')) hasHunk = true
+  }
+  return hasHeader && hasHunk
+}
+
+function renderCodeLinesHtml(rawCode, isDiff) {
+  const lines = String(rawCode || '').split('\n')
+  return `<div class="c-code-lines">${lines
+    .map((line, idx) => {
+      let rowCls = ''
+      if (isDiff) {
+        if (line.startsWith('+') && !line.startsWith('+++')) rowCls = ' is-diff-add'
+        else if (line.startsWith('-') && !line.startsWith('---')) rowCls = ' is-diff-del'
+        else if (line.startsWith('@@')) rowCls = ' is-diff-hunk'
+      }
+      return `<div class="c-code-row${rowCls}"><span class="c-code-ln">${idx + 1}</span><span class="c-code-txt">${escapeHtml(line) || '&nbsp;'}</span></div>`
+    })
+    .join('')}</div>`
+}
+
+function buildCardifiedTableHtml(headers, bodyRows, locale) {
+  const zh = isZhLocale(locale)
+  const cards = bodyRows
+    .map((cells) => {
+      if (!cells.length) return ''
+      const title = renderInlineMarkdown(cells[0] || '')
+      const plainSecond = String(cells[1] || '').replace(/[*_`~]/g, '')
+      const hasSecondTag = cells.length >= 3 && plainSecond.length > 0 && plainSecond.length <= 24
+      const startIdx = hasSecondTag ? 2 : 1
+      const kvs = cells
+        .slice(startIdx)
+        .map((val, idx) => {
+          const h = headers[startIdx + idx] || (zh ? `列 ${startIdx + idx + 1}` : `Col ${startIdx + idx + 1}`)
+          return `<div class="c-tcard-kv"><span class="c-tcard-k">${escapeHtml(h)}</span><span class="c-tcard-v">${renderInlineMarkdown(val)}</span></div>`
+        })
+        .join('')
+      return `<div class="c-tcard"><div class="c-tcard-head"><span class="c-tcard-title">${title}</span>${hasSecondTag ? `<span class="c-tcard-tag">${renderInlineMarkdown(cells[1])}</span>` : ''}</div><div class="c-tcard-grid">${kvs}</div></div>`
+    })
+    .join('')
+  return `<div class="c-table-cards">${cards}</div>`
+}
+
+function renderMarkdownToHtml(markdown, options) {
+  const opts = options || {}
+  const staticCardTables = opts.staticCardTables === true
+  const staticWrapCode = opts.staticWrapCode === true
+  const cardWidth = Number(opts.cardWidth || 640)
+  const src = String(markdown || '').replace(/\r\n/g, '\n')
+  const lines = src.split('\n')
+  const out = []
+  let i = 0
+
+  while (i < lines.length) {
+    const line = lines[i]
+    if (!line.trim()) {
+      i++
+      continue
+    }
+
+    // Fenced code block
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})\s*(.*)$/)
+    if (fenceMatch) {
+      const fenceChar = fenceMatch[1][0]
+      const fenceLen = fenceMatch[1].length
+      const info = fenceMatch[2].trim()
+      const lang = info.split(/\s+/)[0] || ''
+      const codeLines = []
+      i++
+      while (i < lines.length) {
+        const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`)
+        if (closeRe.test(lines[i])) {
+          i++
+          break
+        }
+        codeLines.push(lines[i])
+        i++
+      }
+      const rawCode = codeLines.join('\n')
+      const isDiff = detectDiffCode(lang, rawCode)
+      const label = escapeHtml(info || (isDiff ? 'diff' : 'code'))
+      const lineCount = codeLines.length
+      const preAttrs = isDiff ? ' data-lang="diff"' : lang ? ` data-lang="${escapeHtml(lang)}"` : ''
+      if (staticWrapCode) {
+        out.push(
+          `<div class="c-code-wrap"><div class="c-code-bar"><span>${label}</span><span class="c-code-bar-right"><span>${lineCount} lines</span></span></div><pre class="c-code-pre is-static-wrap"${preAttrs}>${renderCodeLinesHtml(rawCode, isDiff)}</pre></div>`,
+        )
+      } else {
+        const preContent = isDiff ? renderCodeLinesHtml(rawCode, true) : escapeHtml(rawCode)
+        const preCls = isDiff ? 'c-code-pre is-diff-scroll' : 'c-code-pre'
+        out.push(
+          `<div class="c-code-wrap"><div class="c-code-bar"><span>${label}</span><span class="c-code-bar-right"><span>${lineCount} lines</span></span></div><pre class="${preCls}"${preAttrs}>${preContent}</pre></div>`,
+        )
+      }
+      continue
+    }
+
+    // Horizontal rule
+    if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+      out.push('<hr />')
+      i++
+      continue
+    }
+
+    // Heading
+    const headingMatch = line.match(/^(#{1,4})\s+(.+)$/)
+    if (headingMatch) {
+      const level = Math.min(4, Math.max(2, headingMatch[1].length + 1))
+      out.push(`<h${level} class="c-h${headingMatch[1].length}">${renderInlineMarkdown(headingMatch[2].trim())}</h${level}>`)
+      i++
+      continue
+    }
+
+    // GFM Table
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
+      const headers = splitTableRow(line)
+      i += 2
+      const bodyRows = []
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        bodyRows.push(splitTableRow(lines[i]))
+        i++
+      }
+      const approxCols = headers.length
+      const approxMaxRowChars = bodyRows.reduce(
+        (mx, r) => Math.max(mx, r.reduce((s, c) => s + c.length, 0)),
+        headers.reduce((s, c) => s + c.length, 0),
+      )
+      const isWideTable = approxCols >= 4 || (cardWidth <= 480 && (approxCols >= 3 || approxMaxRowChars > 36)) || approxMaxRowChars > 60
+      if (staticCardTables && isWideTable) {
+        out.push(buildCardifiedTableHtml(headers, bodyRows, opts.locale))
+      } else {
+        const thead = `<thead><tr>${headers.map((h) => `<th>${renderInlineMarkdown(h)}</th>`).join('')}</tr></thead>`
+        const tbody = `<tbody>${bodyRows
+          .map((row) => `<tr>${headers.map((_, idx) => `<td>${renderInlineMarkdown(row[idx] || '')}</td>`).join('')}</tr>`)
+          .join('')}</tbody>`
+        out.push(`<table class="c-table">${thead}${tbody}</table>`)
+      }
+      continue
+    }
+
+    // Blockquote
+    if (/^\s*>\s?/.test(line)) {
+      const qLines = []
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        qLines.push(lines[i].replace(/^\s*>\s?/, ''))
+        i++
+      }
+      out.push(`<blockquote class="c-quote">${qLines.map((l) => `<p>${renderInlineMarkdown(l)}</p>`).join('')}</blockquote>`)
+      continue
+    }
+
+    // Unordered list
+    if (/^\s*[-*+]\s+/.test(line)) {
+      const items = []
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+        items.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\s*[-*+]\s+/, ''))}</li>`)
+        i++
+      }
+      out.push(`<ul class="c-list">${items.join('')}</ul>`)
+      continue
+    }
+
+    // Ordered list
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      const items = []
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+        items.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\s*\d+[.)]\s+/, ''))}</li>`)
+        i++
+      }
+      out.push(`<ol class="c-list">${items.join('')}</ol>`)
+      continue
+    }
+
+    // Paragraph
+    const paraLines = []
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^\s*(`{3,}|~{3,})/.test(lines[i]) &&
+      !/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(lines[i]) &&
+      !/^#{1,4}\s+/.test(lines[i]) &&
+      !/^\s*>\s?/.test(lines[i]) &&
+      !/^\s*[-*+]\s+/.test(lines[i]) &&
+      !/^\s*\d+[.)]\s+/.test(lines[i]) &&
+      !(lines[i].includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1]))
+    ) {
+      paraLines.push(lines[i])
+      i++
+    }
+    if (paraLines.length) {
+      out.push(`<p>${paraLines.map((l) => renderInlineMarkdown(l)).join('<br />')}</p>`)
+    }
+  }
+
+  return out.join('\n') || '<p></p>'
+}
+
+// ============================================================================
+// Official Kettu Fox SVG + Eros-FE Physical Blind-Deboss Filter + Wax Seal
+// ============================================================================
+
+function buildDebossFilterDef(filterId, palette, depthKey) {
+  const dm = DEPTH_MULT[depthKey] || DEPTH_MULT.crisp
+  const dy = (palette.dy * dm.dy).toFixed(2)
+  const sigma = (palette.sigma * dm.sigma).toFixed(2)
+  const shadow = scaleRgba(palette.shadow, dm.sh)
+  const hi = scaleRgba(palette.hi, dm.hi)
+  return `
+    <filter id="${filterId}" x="-6%" y="-18%" width="112%" height="145%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dy="${dy}" result="dn" />
+      <feGaussianBlur in="dn" stdDeviation="${sigma}" result="dnb" />
+      <feComposite in="SourceAlpha" in2="dnb" operator="out" result="im" />
+      <feFlood flood-color="${shadow}" result="shColor" />
+      <feComposite in="shColor" in2="im" operator="in" result="inner" />
+      <feComposite in="dn" in2="SourceAlpha" operator="out" result="hm" />
+      <feFlood flood-color="${hi}" result="hiColor" />
+      <feComposite in="hiColor" in2="hm" operator="in" result="hi" />
+      <feMerge>
+        <feMergeNode in="hi" />
+        <feMergeNode in="SourceGraphic" />
+        <feMergeNode in="inner" />
+      </feMerge>
+    </filter>
+  `
+}
+
+function buildOfficialFoxDie(maskId, x, y, widthPx, fill, grooveWidth) {
+  const gw = grooveWidth || 22
+  const s = widthPx / 646
+  return {
+    maskDef: `
+      <mask id="${maskId}" maskUnits="userSpaceOnUse" x="280" y="300" width="680" height="650">
+        <rect x="280" y="300" width="680" height="650" fill="black" />
+        <g fill="white" fill-rule="nonzero">
+          <path d="${KETTU_OFFICIAL.earLeft}" />
+          <path d="${KETTU_OFFICIAL.earRight}" />
+          <path d="${KETTU_OFFICIAL.forehead}" />
+          <path d="${KETTU_OFFICIAL.cheekLeft}" />
+          <path d="${KETTU_OFFICIAL.cheekRight}" />
+        </g>
+        <g fill="none" stroke="black" stroke-width="${gw}" stroke-linecap="round" stroke-linejoin="round">
+          <path d="${KETTU_OFFICIAL.domeSeam}" />
+          <path d="${KETTU_OFFICIAL.cheekSeamL}" />
+          <path d="${KETTU_OFFICIAL.cheekSeamR}" />
+        </g>
+      </mask>
+    `,
+    shape: `
+      <g transform="translate(${x} ${y}) scale(${s.toFixed(5)}) translate(-297 -324)">
+        <g mask="url(#${maskId})" fill="${fill}" fill-rule="nonzero">
+          <path d="${KETTU_OFFICIAL.earLeft}" />
+          <path d="${KETTU_OFFICIAL.earRight}" />
+          <path d="${KETTU_OFFICIAL.forehead}" />
+          <path d="${KETTU_OFFICIAL.cheekLeft}" />
+          <path d="${KETTU_OFFICIAL.cheekRight}" />
+        </g>
+      </g>
+    `,
+  }
+}
+
+function buildOfficialFoxEngraved(x, y, widthPx, stroke) {
+  const s = widthPx / 646
+  return `
+    <g transform="translate(${x} ${y}) scale(${s.toFixed(5)}) translate(-297 -324)" fill="none" stroke="${stroke}" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${KETTU_OFFICIAL.earOuterL}" stroke-width="26" />
+      <path d="${KETTU_OFFICIAL.earOuterR}" stroke-width="26" />
+      <path d="${KETTU_OFFICIAL.domeSeam}" stroke-width="26" />
+      <path d="${KETTU_OFFICIAL.cheekOuterL}" stroke-width="26" />
+      <path d="${KETTU_OFFICIAL.cheekOuterR}" stroke-width="26" />
+      <path d="${KETTU_OFFICIAL.cheekSeamL}" stroke-width="24" />
+      <path d="${KETTU_OFFICIAL.cheekSeamR}" stroke-width="24" />
+      <path d="${KETTU_OFFICIAL.earInnerCreaseL}" stroke-width="17" opacity="0.7" />
+      <path d="${KETTU_OFFICIAL.earInnerCreaseR}" stroke-width="17" opacity="0.7" />
+    </g>
+  `
+}
+
+function buildFoxAvatarSvg(sizePx, bgColor, foxColor, uid) {
+  const foxW = Math.round(sizePx * 0.68)
+  const padX = ((sizePx - foxW) / 2).toFixed(2)
+  const foxH = foxW * (606 / 646)
+  const padY = ((sizePx - foxH) / 2).toFixed(2)
+  const maskId = `fox-av-${uid || '1'}`
+  const fox = buildOfficialFoxDie(maskId, padX, padY, foxW, foxColor || '#ffffff', 28)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sizePx} ${sizePx}" width="${sizePx}" height="${sizePx}" aria-hidden="true"><defs>${fox.maskDef}</defs><rect width="${sizePx}" height="${sizePx}" rx="${(sizePx / 2).toFixed(1)}" fill="${bgColor || '#6b5594'}" />${fox.shape}</svg>`
+}
+
+function buildEmptyHubFoxEmblemSvg(hostMode, uid, hostTokens) {
+  const bundle = resolveCardThemeBundle('follow', hostMode, hostTokens)
+  const tokens = bundle.tokens
+  const pal = bundle.deboss
+  const id = String(uid || 'hub-empty')
+  const fid = `hub-deb-${id}`
+  const mid = `hub-fox-${id}`
+  const fox = buildOfficialFoxDie(mid, 24, 24, 52, pal.face, 24)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="84" height="84" aria-hidden="true">
+    <defs>${buildDebossFilterDef(fid, pal, 'crisp')}${fox.maskDef}</defs>
+    <rect x="4" y="4" width="92" height="92" rx="24" fill="${tokens.stampBand}" stroke="${tokens.stampRule}" stroke-width="1.5" />
+    <g filter="url(#${fid})" fill="${pal.face}">${fox.shape}</g>
+  </svg>`
+}
+
+function buildWaxSealInner(pigmentId, uid) {
+  const p = WAX_PIGMENTS.find((w) => w.id === pigmentId) || WAX_PIGMENTS[0]
+  const gradOuter = `wx-out-${uid}`
+  const gradWell = `wx-well-${uid}`
+  const dropF = `wx-drop-${uid}`
+  const reliefF = `wx-rel-${uid}`
+  const foxMaskId = `wx-fox-m-${uid}`
+  const fox = buildOfficialFoxDie(foxMaskId, 33.5, 35.5, 45, p.foxFill, 26)
+  const waxBlobPath =
+    'M56 5 C65 4.2, 74 7.8, 82 11.4 C90 15, 97.6 21.8, 102.2 30.8 C106.4 39, 107.6 49.4, 106 59.4 C104.5 69.2, 102.2 78.6, 95.8 86.6 C89.6 94.4, 80.4 99.6, 70.6 103.2 C61.2 106.6, 50.2 107.6, 40.4 104.4 C30.6 101.2, 22.8 94.6, 16.2 86.8 C9.8 79.2, 5.2 69.8, 4.8 59.2 C4.4 49.2, 7.6 38.8, 12.8 29.8 C18 20.8, 25.4 14.2, 34.4 10 C42.2 6.4, 48.2 5.6, 56 5 Z'
+
+  return {
+    defs: `
+      ${fox.maskDef}
+      <radialGradient id="${gradOuter}" cx="36%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="${p.light}" />
+        <stop offset="48%" stop-color="${p.mid}" />
+        <stop offset="86%" stop-color="${p.deep}" />
+        <stop offset="100%" stop-color="${p.deep}" />
+      </radialGradient>
+      <radialGradient id="${gradWell}" cx="62%" cy="66%" r="66%">
+        <stop offset="0%" stop-color="${p.mid}" />
+        <stop offset="68%" stop-color="${p.well}" />
+        <stop offset="100%" stop-color="${p.deep}" />
+      </radialGradient>
+      <filter id="${dropF}" x="-18%" y="-18%" width="140%" height="145%">
+        <feDropShadow dx="0" dy="4" stdDeviation="3.8" flood-color="rgba(16,8,12,0.34)" />
+        <feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="rgba(16,8,12,0.28)" />
+      </filter>
+      <filter id="${reliefF}" x="-16%" y="-16%" width="136%" height="136%" color-interpolation-filters="sRGB">
+        <feOffset in="SourceAlpha" dx="-0.9" dy="-0.9" result="up" />
+        <feComposite in="up" in2="SourceAlpha" operator="out" result="hiMask" />
+        <feFlood flood-color="${p.embossHi}" result="hiC" />
+        <feComposite in="hiC" in2="hiMask" operator="in" result="hiEdge" />
+        <feOffset in="SourceAlpha" dx="1.1" dy="1.35" result="dn" />
+        <feGaussianBlur in="dn" stdDeviation="0.95" result="dnb" />
+        <feComposite in="dnb" in2="SourceAlpha" operator="out" result="shMask" />
+        <feFlood flood-color="${p.embossSh}" result="shC" />
+        <feComposite in="shC" in2="shMask" operator="in" result="shEdge" />
+        <feMerge>
+          <feMergeNode in="shEdge" />
+          <feMergeNode in="hiEdge" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    `,
+    body: `
+      <g filter="url(#${dropF})">
+        <path d="${waxBlobPath}" fill="url(#${gradOuter})" />
+        <path d="M21 31 C28 19, 41 12.5, 57 12 C69 11.6, 80 15.5, 88 23" fill="none" stroke="${p.rimHi}" stroke-width="3.2" stroke-linecap="round" opacity="0.62" />
+        <circle cx="56" cy="56" r="39.5" fill="none" stroke="${p.light}" stroke-width="2.4" opacity="0.28" />
+        <circle cx="56" cy="56" r="38" fill="none" stroke="${p.deep}" stroke-width="2.5" opacity="0.48" />
+        <circle cx="56" cy="56" r="34.8" fill="url(#${gradWell})" />
+        <path d="M28.5 76 A34 34 0 0 1 78 29.5" fill="none" stroke="${p.embossSh}" stroke-width="2.2" opacity="0.58" />
+        <path d="M83 36 A34 34 0 0 1 35 82.5" fill="none" stroke="${p.rimHi}" stroke-width="1.6" opacity="0.52" />
+        <circle cx="56" cy="56" r="29.8" fill="none" stroke="${p.embossHi}" stroke-width="0.9" stroke-dasharray="1.8 2.4" opacity="0.52" />
+        <g filter="url(#${reliefF})">
+          ${fox.shape}
+        </g>
+      </g>
+    `,
+  }
+}
+
+function buildWaxSealSvg(pigmentId, uid) {
+  const inner = buildWaxSealInner(pigmentId, uid || '1')
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="wax-seal-svg" viewBox="0 0 112 112" aria-hidden="true"><defs>${inner.defs}</defs>${inner.body}</svg>`
+}
+
+/**
+ * Builds both the inline HTML band for DOM rendering AND a self-contained pure SVG
+ * with explicit pixel dimensions and background band for sharp direct canvas compositing.
+ */
+function buildImprintBundle(opts) {
+  if (opts.showImprint === false) {
+    return { html: '', standaloneSvg: '', width: 0, height: 0 }
+  }
+  const bundle =
+    opts.themeBundle && opts.themeBundle.tokens && opts.themeBundle.deboss
+      ? opts.themeBundle
+      : resolveCardThemeBundle(opts.effectiveTheme || 'light', opts.hostMode || 'light', opts.hostTokens)
+  const tokens = bundle.tokens
+  const pal = bundle.deboss
+  const stampStyle = opts.stampStyle || 'deboss'
+  const stampDepth = opts.stampDepth || 'crisp'
+  const waxColor = opts.waxColor || 'burgundy'
+  const brand = escapeHtml(String(opts.imprintTitle || 'SHARED VIA KETTU').trim() || 'SHARED VIA KETTU')
+  const sub = escapeHtml(String(opts.imprintSub == null ? 'WHERE THOUGHTS BECOME ACTION' : opts.imprintSub).trim())
+  const dateStamp = opts.showStampDate !== false ? escapeHtml(opts.dateStamp || formatDateStamp(opts.timestamp)) : ''
+  const W = Math.max(320, Number(opts.width || 640))
+  const padX = W <= 440 ? 20 : 28
+  const uid = String(opts.uid || '1')
+  const fid = `kettu-deboss-${uid}`
+  const filterDef = buildDebossFilterDef(fid, pal, stampDepth)
+  const compact = W <= 440
+  const stampFont = FONT_STACK_STAMP
+  const serifFont = FONT_STACK_SERIF
+  const monoFont = FONT_STACK_MONO
+
+  if (stampStyle === 'deboss') {
+    const H = compact ? (dateStamp ? 94 : 76) : 76
+    const foxW = compact ? 31 : 35
+    const foxX = padX
+    const foxY = compact ? 18 : 21
+    const textX = padX + (compact ? 42 : 48)
+    const brandY = compact ? (sub ? 32 : 39) : sub ? 35 : 43
+    const subY = compact ? 49 : 53
+    const brandSize = compact ? 13 : 14.5
+    const subSize = compact ? 9.5 : 10
+    const foxMaskId = `fox-deb-m-${uid}`
+    const fox = buildOfficialFoxDie(foxMaskId, foxX, foxY, foxW, pal.face, 24)
+    const innerContent = `
+      <defs>${filterDef}${fox.maskDef}</defs>
+      <g filter="url(#${fid})" fill="${pal.face}">
+        ${fox.shape}
+        <text x="${textX}" y="${brandY}" font-family="${escapeHtml(stampFont)}" font-size="${brandSize}" font-weight="700" letter-spacing="3.2">${brand}</text>
+        ${sub ? `<text x="${textX}" y="${subY}" font-family="${escapeHtml(stampFont)}" font-size="${subSize}" font-weight="600" letter-spacing="2.1" fill="${pal.subFace}">${sub}</text>` : ''}
+        ${
+          dateStamp
+            ? compact
+              ? `<text x="${textX}" y="72" font-family="${escapeHtml(monoFont)}" font-size="9.2" font-weight="500" letter-spacing="1.2" fill="${pal.subFace}">${dateStamp}</text>`
+              : `<text x="${W - padX}" y="43" text-anchor="end" font-family="${escapeHtml(monoFont)}" font-size="10" font-weight="500" letter-spacing="1.4" fill="${pal.subFace}">${dateStamp}</text>`
+            : ''
+        }
+      </g>
+    `
+    const domSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="imprint-svg-stage" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${brand}">${innerContent}</svg>`
+    const standaloneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${tokens.stampBand}" /><line x1="0" y1="0.5" x2="${W}" y2="0.5" stroke="${tokens.stampRule}" stroke-width="1" />${innerContent}</svg>`
+    return {
+      html: `<div class="imprint-band">${domSvg}</div>`,
+      standaloneSvg,
+      width: W,
+      height: H,
+    }
+  }
+
+  if (stampStyle === 'engraved') {
+    const H = compact ? (dateStamp ? 94 : 76) : 76
+    const foxW = compact ? 30 : 34
+    const foxX = padX
+    const foxY = compact ? 19 : 21
+    const textX = padX + (compact ? 40 : 46)
+    const brandY = compact ? 32 : sub ? 35 : 43
+    const subY = compact ? 50 : 54
+    const innerContent = `
+      <defs>${filterDef}</defs>
+      <g filter="url(#${fid})">
+        ${buildOfficialFoxEngraved(foxX, foxY, foxW, pal.face)}
+        <text x="${textX}" y="${brandY}" fill="${pal.face}" font-family="${escapeHtml(stampFont)}" font-size="${compact ? 12 : 13.5}" font-weight="600" letter-spacing="3.8">${brand}</text>
+        ${sub ? `<text x="${textX}" y="${subY}" fill="${pal.subFace}" font-family="${escapeHtml(serifFont)}" font-style="italic" font-size="${compact ? 12.5 : 13.5}" font-weight="600" letter-spacing="0.8">${sub}</text>` : ''}
+        ${
+          dateStamp
+            ? compact
+              ? `<text x="${textX}" y="72" fill="${pal.subFace}" font-family="${escapeHtml(monoFont)}" font-size="9" letter-spacing="1.2">${dateStamp}</text>`
+              : `<text x="${W - padX}" y="43" text-anchor="end" fill="${pal.subFace}" font-family="${escapeHtml(monoFont)}" font-size="9.8" letter-spacing="1.4">${dateStamp}</text>`
+            : ''
+        }
+      </g>
+    `
+    const domSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="imprint-svg-stage" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${brand}">${innerContent}</svg>`
+    const standaloneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${tokens.stampBand}" /><line x1="0" y1="0.5" x2="${W}" y2="0.5" stroke="${tokens.stampRule}" stroke-width="1" />${innerContent}</svg>`
+    return {
+      html: `<div class="imprint-band">${domSvg}</div>`,
+      standaloneSvg,
+      width: W,
+      height: H,
+    }
+  }
+
+  if (stampStyle === 'seal') {
+    const cx = W / 2
+    const H = dateStamp ? 116 : 98
+    const foxW = 36
+    const ruleGap = 32
+    const ruleInset = padX + 12
+    const foxMaskId = `fox-seal-m-${uid}`
+    const fox = buildOfficialFoxDie(foxMaskId, cx - foxW / 2, 18, foxW, pal.face, 24)
+    const innerContent = `
+      <defs>${filterDef}${fox.maskDef}</defs>
+      <line x1="${ruleInset}" y1="36" x2="${cx - ruleGap}" y2="36" stroke="${pal.rule}" stroke-width="1" />
+      <line x1="${cx + ruleGap}" y1="36" x2="${W - ruleInset}" y2="36" stroke="${pal.rule}" stroke-width="1" />
+      <g filter="url(#${fid})" fill="${pal.face}">
+        ${fox.shape}
+        <text x="${cx}" y="73" text-anchor="middle" font-family="${escapeHtml(stampFont)}" font-size="${compact ? 12.5 : 14}" font-weight="700" letter-spacing="3.6">${brand}</text>
+        ${sub ? `<text x="${cx}" y="90" text-anchor="middle" font-family="${escapeHtml(stampFont)}" font-size="9.5" font-weight="600" letter-spacing="2.2" fill="${pal.subFace}">${sub}</text>` : ''}
+        ${dateStamp ? `<text x="${cx}" y="106" text-anchor="middle" font-family="${escapeHtml(monoFont)}" font-size="8.8" letter-spacing="1.4" fill="${pal.subFace}">${dateStamp}</text>` : ''}
+      </g>
+    `
+    const domSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="imprint-svg-stage" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${brand}">${innerContent}</svg>`
+    const standaloneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${tokens.stampBand}" /><line x1="0" y1="0.5" x2="${W}" y2="0.5" stroke="${tokens.stampRule}" stroke-width="1" />${innerContent}</svg>`
+    return {
+      html: `<div class="imprint-band">${domSvg}</div>`,
+      standaloneSvg,
+      width: W,
+      height: H,
+    }
+  }
+
+  // Envelope Wax Seal (火漆蜡封)
+  const H = compact ? (dateStamp ? 104 : 94) : 104
+  const sealSize = compact ? 54 : 62
+  const sealX = compact ? 18 : 28
+  const sealY = Math.round((H - sealSize) / 2)
+  const sealScale = (sealSize / 112).toFixed(5)
+  const copyX = sealX + sealSize + 14
+  const copyRight = W - (compact ? 18 : 28)
+  const brandY = compact ? (dateStamp ? 38 : 44) : sub ? 47 : 56
+  const subY = compact ? (dateStamp ? 56 : 62) : 65
+  const waxInner = buildWaxSealInner(waxColor, `st-${uid}`)
+  const seamX = sealX + Math.round(sealSize * 0.5)
+  const standaloneSvg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+      <defs>${filterDef}${waxInner.defs}</defs>
+      <rect width="${W}" height="${H}" fill="${tokens.stampBand}" />
+      <line x1="0" y1="0.5" x2="${W}" y2="0.5" stroke="${tokens.stampRule}" stroke-width="1" />
+      <path d="M0 0 L${seamX} ${Math.round(H / 2)} L0 ${H}" fill="none" stroke="${tokens.waxSeam}" stroke-width="1" />
+      <g transform="translate(${sealX} ${sealY}) scale(${sealScale})">${waxInner.body}</g>
+      <g filter="url(#${fid})" fill="${pal.face}">
+        <text x="${copyX}" y="${brandY}" font-family="${escapeHtml(stampFont)}" font-size="${compact ? 12.5 : 14.5}" font-weight="700" letter-spacing="3.2">${brand}</text>
+        ${sub ? `<text x="${copyX}" y="${subY}" font-family="${escapeHtml(serifFont)}" font-style="italic" font-size="${compact ? 12.5 : 13.5}" font-weight="600" letter-spacing="0.9" fill="${pal.subFace}">${sub}</text>` : ''}
+        ${
+          dateStamp
+            ? compact
+              ? `<text x="${copyX}" y="75" font-family="${escapeHtml(monoFont)}" font-size="9" letter-spacing="1.1" fill="${pal.subFace}">${dateStamp}</text>`
+              : `<text x="${copyRight}" y="55" text-anchor="end" font-family="${escapeHtml(monoFont)}" font-size="9.8" letter-spacing="1.4" fill="${pal.subFace}">${dateStamp}</text>`
+            : ''
+        }
+      </g>
+    </svg>
+  `
+  const copyW = Math.max(220, copyRight - copyX)
+  const copyH = compact && dateStamp ? 64 : 52
+  const domHtml = `
+    <div class="imprint-wax-band">
+      <svg xmlns="http://www.w3.org/2000/svg" class="wax-envelope-lines" viewBox="0 0 640 104" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0 L59 52 L0 104" fill="none" stroke="var(--c-wax-seam)" stroke-width="1" />
+      </svg>
+      <div class="wax-footer-inner">
+        <div class="wax-left-group">
+          ${buildWaxSealSvg(waxColor, `dom-${uid}`)}
+          <svg xmlns="http://www.w3.org/2000/svg" class="wax-copy-svg" viewBox="0 0 ${copyW} ${copyH}" role="img" aria-label="${brand}">
+            <defs>${filterDef}</defs>
+            <g filter="url(#${fid})" fill="${pal.face}">
+              <text x="0" y="${sub ? 22 : 31}" font-family="${escapeHtml(stampFont)}" font-size="${compact ? 12.5 : 14.5}" font-weight="700" letter-spacing="3.2">${brand}</text>
+              ${sub ? `<text x="0" y="40" font-family="${escapeHtml(serifFont)}" font-style="italic" font-size="${compact ? 12.5 : 13.5}" font-weight="600" letter-spacing="0.9" fill="${pal.subFace}">${sub}</text>` : ''}
+              ${
+                dateStamp
+                  ? compact
+                    ? `<text x="0" y="57" font-family="${escapeHtml(monoFont)}" font-size="9" letter-spacing="1.1" fill="${pal.subFace}">${dateStamp}</text>`
+                    : `<text x="${copyW}" y="30" text-anchor="end" font-family="${escapeHtml(monoFont)}" font-size="9.8" letter-spacing="1.4" fill="${pal.subFace}">${dateStamp}</text>`
+                  : ''
+              }
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  `
+  return { html: domHtml, standaloneSvg, width: W, height: H }
+}
+
+// ============================================================================
+// Message Matching & Conversation Markdown Parsing
+// ============================================================================
+
+function normalizeMatchText(s) {
+  return String(s || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Matches a trigger text from `slot.run` (message.action) against `sessions.read` turns.
+ * Preserves full `triggerText` when `sessions.read` cut a long message at 24 KB.
+ */
+function matchTriggerInMessages(messages, triggerText, isCut) {
+  const raw = String(triggerText || '')
+  const norm = normalizeMatchText(raw)
+  if (!norm || !Array.isArray(messages) || messages.length === 0) {
+    return { matchedId: null, snippet: null, replacedFullText: false }
+  }
+
+  // 1. Exact or prefix match (accounting for 24 KB truncation in sessions.read)
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    const mNorm = normalizeMatchText(m.markdown)
+    if (!mNorm) continue
+    if (mNorm === norm) {
+      return { matchedId: m.id, snippet: null, replacedFullText: false }
+    }
+    // sessions.read truncates at 24 KB (~24576 chars); if triggerText is longer and starts with m.markdown
+    const prefixLen = Math.min(mNorm.length, 4000)
+    if (
+      raw.length > m.markdown.length &&
+      m.markdown.length >= 20000 &&
+      norm.startsWith(mNorm.slice(0, prefixLen))
+    ) {
+      m.markdown = raw
+      m.wasRestoredFromTrigger = true
+      return { matchedId: m.id, snippet: null, replacedFullText: true }
+    }
+    if (isCut && mNorm.startsWith(norm.slice(0, Math.min(norm.length, 4000)))) {
+      return { matchedId: m.id, snippet: null, replacedFullText: false }
+    }
+  }
+
+  // 2. Substring match -> user selected a passage (selection snippet)
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    const mNorm = normalizeMatchText(m.markdown)
+    if (mNorm && norm.length < mNorm.length && mNorm.includes(norm)) {
+      return { matchedId: m.id, snippet: raw.trim(), replacedFullText: false }
+    }
+  }
+
+  // 3. Fallback: match by first 120 chars overlap (handles Markdown vs rendered text differences)
+  const head = norm.slice(0, Math.min(120, norm.length))
+  if (head.length >= 12) {
+    const strippedHead = head.replace(/[*_`#>\[\]()]/g, '').trim()
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]
+      const mPlain = normalizeMatchText(m.markdown).replace(/[*_`#>\[\]()]/g, '')
+      if (mPlain.includes(strippedHead)) {
+        const isWhole = Math.abs(mPlain.length - norm.replace(/[*_`#>\[\]()]/g, '').length) <= Math.max(40, mPlain.length * 0.15)
+        return {
+          matchedId: m.id,
+          snippet: isWhole ? null : raw.trim(),
+          replacedFullText: false,
+        }
+      }
+    }
+  }
+
+  // 4. Unmatched selection -> treat as standalone snippet attached to latest assistant message
+  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant')
+  return {
+    matchedId: lastAssistant ? lastAssistant.id : messages[messages.length - 1].id,
+    snippet: raw.trim(),
+    replacedFullText: false,
+  }
+}
+
+/**
+ * Parses Kettu conversation export Markdown (`slot.export`) into structured messages.
+ */
+function parseExportConversationMarkdown(mdText, fallbackTitle) {
+  const src = String(mdText || '').replace(/\r\n/g, '\n').trim()
+  if (!src) return { title: fallbackTitle || 'Kettu Conversation', messages: [] }
+
+  let title = fallbackTitle || 'Kettu Conversation'
+  const lines = src.split('\n')
+  let startIdx = 0
+  if (lines[0] && /^#\s+/.test(lines[0])) {
+    title = lines[0].replace(/^#\s+/, '').trim() || title
+    startIdx = 1
+  }
+
+  const messages = []
+  let currentRole = null
+  let currentBuf = []
+  let turn = 0
+
+  const flush = () => {
+    const text = currentBuf.join('\n').trim()
+    if (!text) return
+    if (!currentRole) currentRole = 'assistant'
+    if (currentRole === 'user' || turn === 0) turn++
+    messages.push({
+      id: `exp-${messages.length + 1}`,
+      turn,
+      role: currentRole,
+      markdown: text,
+      time: '',
+      agent: '',
+      model: '',
+      effort: '',
+    })
+    currentBuf = []
+  }
+
+  for (let i = startIdx; i < lines.length; i++) {
+    const line = lines[i]
+    const roleHeading = line.match(/^#{2,3}\s+(User|You|Human|用户|Assistant|Agent|Bot|AI|助手)\b(.*)$/i)
+    if (roleHeading) {
+      flush()
+      const label = roleHeading[1].toLowerCase()
+      currentRole = label === 'user' || label === 'you' || label === 'human' || label === '用户' ? 'user' : 'assistant'
+      continue
+    }
+    currentBuf.push(line)
+  }
+  flush()
+
+  if (messages.length === 0) {
+    messages.push({
+      id: 'exp-1',
+      turn: 1,
+      role: 'assistant',
+      markdown: src,
+      time: '',
+      agent: '',
+      model: '',
+      effort: '',
+    })
+  }
+  return { title, messages }
+}
+
+// ============================================================================
+// Card HTML & Markdown Export Builders (Shared by Desktop, Mobile Fallback, Export Slot)
+// ============================================================================
+
+function buildSpecHtml(agent, model, effort, prefs) {
+  const parts = []
+  if (prefs.showAgent !== false && agent) {
+    parts.push(`<span class="spec-agent-dot"></span><span class="spec-agent-name">${escapeHtml(agent)}</span>`)
+  }
+  if (prefs.showModel !== false && model) {
+    if (parts.length) parts.push('<span class="spec-sep">·</span>')
+    parts.push(`<span class="spec-model-name">${escapeHtml(model)}</span>`)
+  }
+  if (prefs.showEffort !== false && effort) {
+    parts.push(`<span class="spec-effort-pill">${escapeHtml(effort)}</span>`)
+  }
+  return parts.join('')
+}
+
+function buildPerfMetricsHtml(t, prefs) {
+  if (!t) return ''
+  const parts = []
+  const durSec = t.durationSec != null ? t.durationSec : t.durationMs != null ? t.durationMs / 1000 : null
+  if (prefs.showDuration !== false && durSec != null && durSec > 0) {
+    parts.push(`<span class="exif-metric"><strong>${formatDuration(durSec)}</strong></span>`)
+  }
+  const outAll = (t.outputTokens || 0) + (t.reasoningTokens || 0)
+  if (prefs.showTps !== false && durSec > 0 && outAll > 0) {
+    const tps = (outAll / durSec).toFixed(1)
+    parts.push(`<span class="exif-metric"><strong>${tps}</strong> tok/s</span>`)
+  }
+  if (prefs.showTokens !== false && ((t.inputTokens || 0) > 0 || outAll > 0)) {
+    const total = (t.inputTokens || 0) + outAll
+    const tokText =
+      prefs.tokenFormat === 'split'
+        ? `↑${formatTok(t.inputTokens || 0)} ↓${formatTok(outAll)}`
+        : `${formatTok(total)} tok`
+    parts.push(`<span class="exif-metric">${tokText}</span>`)
+  }
+  return parts.join('<span class="spec-sep">·</span>')
+}
+
+function buildInlineCostHtml(usd, prefs) {
+  const cp = getCostParts(usd, prefs)
+  if (!cp) return ''
+  if (cp.slashSecondary) {
+    return `<span class="c-inline-cost"><span class="c-inline-cost-main">${escapeHtml(cp.primary)}</span><span class="spec-sep">/</span><span class="c-inline-cost-eq">${escapeHtml(cp.slashSecondary)}</span></span>`
+  }
+  return `<span class="c-inline-cost"><span class="c-inline-cost-main">${escapeHtml(cp.primary)}</span></span>`
+}
+
+function aggregateTelemetry(items) {
+  const assistantItems = items.filter((m) => m.role === 'assistant')
+  let durationSec = 0
+  let hasDuration = false
+  let inputTokens = 0
+  let outputTokens = 0
+  let reasoningTokens = 0
+  let hasTokens = false
+  let usd = 0
+  let hasUsd = false
+
+  for (const m of assistantItems) {
+    const t = m.telemetry
+    if (!t) continue
+    const d = t.durationSec != null ? t.durationSec : t.durationMs != null ? t.durationMs / 1000 : null
+    if (d != null && d > 0) {
+      durationSec += d
+      hasDuration = true
+    }
+    if ((t.inputTokens || 0) > 0 || (t.outputTokens || 0) > 0 || (t.reasoningTokens || 0) > 0) {
+      inputTokens += t.inputTokens || 0
+      outputTokens += t.outputTokens || 0
+      reasoningTokens += t.reasoningTokens || 0
+      hasTokens = true
+    }
+    const cost = t.usd != null ? t.usd : t.estUsd
+    if (cost != null && Number.isFinite(cost)) {
+      usd += cost
+      hasUsd = true
+    }
+  }
+
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))]
+  return {
+    assistantCount: assistantItems.length,
+    agents: uniq(assistantItems.map((m) => m.agent)),
+    models: uniq(assistantItems.map((m) => m.model)),
+    efforts: uniq(assistantItems.map((m) => m.effort)),
+    telemetry:
+      hasDuration || hasTokens || hasUsd
+        ? {
+            durationSec: hasDuration ? durationSec : null,
+            inputTokens: hasTokens ? inputTokens : 0,
+            outputTokens: hasTokens ? outputTokens : 0,
+            reasoningTokens: hasTokens ? reasoningTokens : 0,
+            usd: hasUsd ? usd : null,
+          }
+        : null,
+  }
+}
+
+function buildToolTraceHtml(m) {
+  if (Array.isArray(m.toolTrace) && m.toolTrace.length > 0) {
+    return `<div class="c-tool-trace">${m.toolTrace
+      .map(
+        (t) =>
+          `<span class="c-trace-chip${t.pass ? ' is-pass' : ''}"><span class="c-trace-kind">${escapeHtml(t.kind || 'Tool')}</span><span>${escapeHtml(t.label || '')}</span></span>`,
+      )
+      .join('')}</div>`
+  }
+  if (m.toolSummary) {
+    return `<div class="c-tool-strip"><span>${escapeHtml(m.toolSummary)}</span></div>`
+  }
+  return ''
+}
+
+function buildCardInnerHtml(payload) {
+  const ctx = payload.context || {}
+  const zh = isZhLocale(payload.locale)
+  const scenario = ctx.scenario || 'bot'
+  const prefs = Object.assign({}, DEFAULT_PREFS, payload.prefs || {})
+  const hostMode = (payload.hostTheme && payload.hostTheme.mode) || payload.hostMode || 'light'
+  const hostTokens = (payload.hostTheme && payload.hostTheme.tokens) || payload.hostTokens || null
+  const themeBundle = resolveCardThemeBundle(prefs.theme, hostMode, hostTokens)
+  const effectiveTheme = themeBundle.id
+  const tokens = themeBundle.tokens
+  const width = Number(prefs.width || 640)
+  const isBot = scenario === 'bot'
+  const isWf = scenario === 'workflow'
+  const titleBar = prefs.titleBar === 'auto' ? (isBot ? 'macos' : 'context') : prefs.titleBar || 'macos'
+  const titleText = escapeHtml(String(payload.title || ctx.title || 'Kettu Share').trim())
+  const botDisplay = escapeHtml(String(prefs.botName || ctx.botName || 'Kettu').trim())
+  const userDisplay = escapeHtml(String(prefs.userName || 'You').trim())
+  const userInitial = escapeHtml((String(prefs.userName || 'U').trim()[0] || 'U').toUpperCase())
+  const botAvatarUrl = resolveBotAvatarDataUrl(ctx, prefs)
+  const dateStamp = payload.dateStamp || formatDateStamp(payload.timestamp)
+  const items = Array.isArray(payload.messages) ? payload.messages : []
+
+  // 1. Chrome
+  let chromeHtml = ''
+  if (titleBar === 'context') {
+    if (scenario === 'project') {
+      const prBadge = ctx.prLabel ? `<span class="ctx-pill is-pr">${escapeHtml(ctx.prLabel)}</span>` : ''
+      const stat = ctx.changedFiles != null ? `${ctx.changedFiles} files` : ''
+      chromeHtml = `<div class="chrome-context"><div class="chrome-ctx-top"><div class="chrome-ctx-tags">${ctx.projectName ? `<span class="ctx-pill is-repo">${escapeHtml(ctx.projectName)}</span>` : ''}${ctx.branch ? `<span class="ctx-pill">⎇ ${escapeHtml(ctx.branch)}</span>` : ''}${prBadge}</div>${stat ? `<span class="chrome-ctx-stat">${escapeHtml(stat)}</span>` : ''}</div><div class="chrome-ctx-title">${titleText}</div></div>`
+    } else if (scenario === 'workflow') {
+      const doneCount = Array.isArray(ctx.steps) ? ctx.steps.filter((s) => s.state === 'done').length : 0
+      const totalCount = Array.isArray(ctx.steps) ? ctx.steps.length : 0
+      const wfIcon =
+        '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><circle cx="3.5" cy="8" r="2"/><circle cx="12.5" cy="4" r="2"/><circle cx="12.5" cy="12" r="2"/><path d="M5.5 7.2L10.6 4.8M5.5 8.8L10.6 11.2"/></svg>'
+      chromeHtml = `<div class="chrome-context"><div class="chrome-ctx-top"><div class="chrome-ctx-tags"><span class="ctx-pill is-repo">${wfIcon}${escapeHtml(ctx.workflowName || 'Workflow')}</span>${ctx.projectName ? `<span class="ctx-pill">${escapeHtml(ctx.projectName)}</span>` : ''}${ctx.branch ? `<span class="ctx-pill">⎇ ${escapeHtml(ctx.branch)}</span>` : ''}</div>${totalCount ? `<span class="ctx-pill is-pr">${doneCount}/${totalCount} ${zh ? '阶段' : 'steps'}</span>` : ''}</div><div class="chrome-ctx-title">${titleText}</div></div>`
+    } else {
+      const turnText = zh ? `${ctx.turnCount} 轮会话` : `${ctx.turnCount} ${ctx.turnCount === 1 ? 'turn' : 'turns'}`
+      chromeHtml = `<div class="chrome-context"><div class="chrome-ctx-top"><div class="chrome-ctx-tags"><span class="ctx-pill is-repo">@${botDisplay} · Kettu</span>${ctx.turnCount ? `<span class="ctx-pill">${turnText}</span>` : ''}</div><span class="chrome-ctx-stat">${escapeHtml(dateStamp.split(' · ')[0])}</span></div><div class="chrome-ctx-title">${titleText}</div></div>`
+    }
+  } else if (titleBar === 'macos') {
+    const rightPill = scenario === 'project' ? escapeHtml(ctx.projectName || 'Project') : scenario === 'workflow' ? 'Workflow' : 'Kettu'
+    chromeHtml = `<div class="chrome-macos"><div class="traffic-lights"><span class="tl-r"></span><span class="tl-y"></span><span class="tl-g"></span></div><div class="chrome-macos-title">${titleText}</div><div class="chrome-macos-right">${prefs.showMeta !== false ? `<span class="chrome-model-pill">${rightPill}</span>` : ''}</div></div>`
+  } else if (titleBar === 'qq') {
+    const topName = isBot ? botDisplay : scenario === 'project' ? escapeHtml(ctx.projectName || 'Project') : escapeHtml(ctx.workflowName || 'Workflow')
+    const topBadge = isBot ? 'BOT' : scenario === 'project' ? 'REPO' : 'FLOW'
+    const qqAvatar =
+      prefs.showAvatars && isBot
+        ? botAvatarUrl
+          ? `<img class="chrome-qq-avatar" src="${escapeHtml(botAvatarUrl)}" alt="${botDisplay}" />`
+          : `<span class="chrome-qq-avatar-svg">${buildFoxAvatarSvg(30, tokens.accent, '#ffffff', 'qqa')}</span>`
+        : ''
+    chromeHtml = `<div class="chrome-qq"><div class="chrome-qq-left"><span class="chrome-qq-back">‹</span>${qqAvatar}<div class="chrome-qq-info"><div class="chrome-qq-name-row"><span class="chrome-qq-name">${topName}</span><span class="chrome-qq-badge">${topBadge}</span></div><div class="chrome-qq-status"><span class="online-dot"></span><span>${titleText}</span></div></div></div><span class="chrome-qq-back">···</span></div>`
+  } else if (titleBar === 'editorial') {
+    chromeHtml = `<div class="chrome-editorial"><div class="chrome-ed-title">${titleText}</div><div class="chrome-ed-date">${escapeHtml(dateStamp.split(' · ')[0])}</div></div>`
+  }
+
+  // 2. Workflow Ribbon
+  let ribbonHtml = ''
+  if (isWf && prefs.showWorkflowRibbon !== false && Array.isArray(ctx.steps) && ctx.steps.length > 0) {
+    const includedStepIds = new Set(items.map((m) => m.stepId).filter(Boolean))
+    ribbonHtml = `<div class="wf-ribbon-inner">${ctx.steps
+      .map((st, idx) => {
+        const on = includedStepIds.has(st.id)
+        const arrow = idx > 0 ? '<span class="wf-r-arrow">→</span>' : ''
+        const mark = st.state === 'done' ? '✓' : st.state === 'error' ? '!' : String(st.num || idx + 1)
+        return `${arrow}<span class="wf-r-node${on ? ' is-included' : ''}"><span class="wf-r-num">${mark}</span><span class="wf-r-name">${escapeHtml(st.name)}</span>${st.shortAgent ? `<span class="wf-r-agent">${escapeHtml(st.shortAgent)}</span>` : ''}</span>`
+      })
+      .join('')}</div>`
+  }
+
+  // 3. Telemetry & Messages
+  const agg = aggregateTelemetry(items)
+  const showPerMsg = prefs.showMeta !== false && (prefs.metaPlacement === 'per-msg' || prefs.metaPlacement === 'both')
+  const showBottomExif =
+    prefs.showMeta !== false && (prefs.metaPlacement === 'exif' || (prefs.metaPlacement === 'both' && agg.assistantCount >= 2))
+
+  const renderAssistantAvatar = (m, isQQ) => {
+    if (!prefs.showAvatars) return ''
+    if (isBot) {
+      if (botAvatarUrl) {
+        return `<img class="${isQQ ? 'c-qq-avatar' : 'c-avatar'}" src="${escapeHtml(botAvatarUrl)}" alt="${botDisplay}" />`
+      }
+      return `<span class="${isQQ ? 'c-qq-avatar-svg' : 'c-avatar-svg'}">${buildFoxAvatarSvg(isQQ ? 34 : 24, tokens.accent, '#ffffff', `${isQQ ? 'q' : 'k'}-${m.id}`)}</span>`
+    }
+    const ag = getAgentBadgeMeta(m.agent)
+    return `<span class="c-agent-monogram ${ag.cls}${isQQ ? ' c-qq-agent-monogram' : ''}">${ag.abbr}</span>`
+  }
+
+  const renderUserAvatar = (isQQ) => {
+    if (!prefs.showAvatars) return ''
+    if (prefs.userAvatarDataUrl) {
+      return `<img class="${isQQ ? 'c-qq-avatar' : 'c-avatar'}" src="${escapeHtml(prefs.userAvatarDataUrl)}" alt="${userDisplay}" />`
+    }
+    return `<span class="${isQQ ? 'c-qq-user-monogram' : 'c-user-monogram'}">${userInitial}</span>`
+  }
+
+  const renderAssistantName = (m) => (isBot ? botDisplay : escapeHtml(getAgentBadgeMeta(m.agent).label))
+
+  const renderStepBannerIfNeeded = (m, idx) => {
+    if (!isWf || !m.stepId || !Array.isArray(ctx.steps)) return ''
+    const prevStepId = idx > 0 ? items[idx - 1].stepId : null
+    if (prevStepId === m.stepId) return ''
+    const st = ctx.steps.find((s) => s.id === m.stepId)
+    if (!st) return ''
+    const dur = st.durationSec ? ` · ${formatDuration(st.durationSec)}` : ''
+    return `<div class="c-step-banner"><span class="c-step-banner-left"><span class="c-step-code">STEP 0${st.num || 1}</span><span class="c-step-title">${escapeHtml(st.name)}</span></span><span class="c-step-meta">${st.state === 'done' ? (zh ? '✓ 已完成' : '✓ Done') : escapeHtml(st.state || '')}${dur}</span></div>`
+  }
+
+  const buildPerMsgFooter = (m) => {
+    if (!showPerMsg || m.role === 'user') return ''
+    const perf = buildPerfMetricsHtml(m.telemetry, prefs)
+    const costVal = m.telemetry ? (m.telemetry.usd != null ? m.telemetry.usd : m.telemetry.estUsd) : null
+    const costHtml = buildInlineCostHtml(costVal, prefs)
+    if (!perf && !costHtml) return ''
+    return `<div class="c-inline-telemetry">${perf ? `<span class="c-inline-left">${perf}</span>` : ''}${costHtml}</div>`
+  }
+
+  const buildRowSpec = (m) => buildSpecHtml(!isBot && prefs.showIdentity ? null : m.agent, m.model, m.effort, prefs)
+
+  const mdRenderOpts = {
+    staticCardTables: payload.staticExport === true && prefs.tableOverflow !== 'fit',
+    staticWrapCode: payload.staticExport === true && prefs.codeOverflow !== 'scale',
+    cardWidth: width,
+    locale: payload.locale,
+  }
+
+  let messagesHtml = ''
+  if (items.length === 0) {
+    messagesHtml = `<div class="card-empty">${zh ? '暂无选中的会话内容' : 'No messages selected'}</div>`
+  } else if (prefs.showIdentity && prefs.layout === 'qq') {
+    messagesHtml = items
+      .map((m, i) => {
+        const isUser = m.role === 'user'
+        const bodyHtml = m.html || renderMarkdownToHtml(m.markdown, mdRenderOpts)
+        const toolHtml = !isUser && prefs.showTools ? buildToolTraceHtml(m) : ''
+        const perSpec = !isUser && showPerMsg ? buildRowSpec(m) : ''
+        const stepBanner = renderStepBannerIfNeeded(m, i)
+        return `${stepBanner}<div class="c-msg-qq ${isUser ? 'is-user' : 'is-bot'}">${isUser ? renderUserAvatar(true) : renderAssistantAvatar(m, true)}<div class="c-qq-col"><div class="c-qq-head-row"><span class="c-qq-name">${isUser ? userDisplay : renderAssistantName(m)}</span>${perSpec ? `<span class="c-qq-spec">${perSpec}</span>` : ''}</div><div class="c-qq-bubble">${toolHtml}<div class="c-prose">${bodyHtml}</div></div>${buildPerMsgFooter(m)}</div></div>`
+      })
+      .join('')
+  } else {
+    messagesHtml = items
+      .map((m, i) => {
+        const isUser = m.role === 'user'
+        const bodyHtml = m.html || renderMarkdownToHtml(m.markdown, mdRenderOpts)
+        const perSpec = !isUser && showPerMsg ? buildRowSpec(m) : ''
+        const stepBanner = renderStepBannerIfNeeded(m, i)
+        const identityRow = prefs.showIdentity
+          ? `<div class="c-sender-row"><span class="c-sender-left">${isUser ? renderUserAvatar(false) : renderAssistantAvatar(m, false)}<span class="c-sender-name">${isUser ? userDisplay : renderAssistantName(m)}</span></span>${perSpec ? `<span class="c-sender-spec">${perSpec}</span>` : ''}</div>`
+          : perSpec
+            ? `<div class="c-standalone-spec">${perSpec}</div>`
+            : ''
+        const toolHtml = !isUser && prefs.showTools ? buildToolTraceHtml(m) : ''
+        const body = isUser
+          ? `<div class="c-kettu-user-box"><div class="c-prose">${bodyHtml}</div></div>`
+          : `${toolHtml}<div class="c-prose">${bodyHtml}</div>`
+        const sep = !stepBanner && i > 0 && !isUser && items[i - 1].role === 'assistant' ? '<div class="c-turn-divider"></div>' : ''
+        return `${sep}${stepBanner}<div class="c-msg-kettu">${identityRow}${body}${buildPerMsgFooter(m)}</div>`
+      })
+      .join('')
+  }
+
+  // 4. Bottom EXIF
+  let exifHtml = ''
+  const aggSpecHtml = buildSpecHtml(
+    agg.agents.map((a) => getAgentBadgeMeta(a).label).join(' / '),
+    agg.models.join(' / '),
+    agg.efforts.join(' · '),
+    prefs,
+  )
+  const aggPerfHtml = buildPerfMetricsHtml(agg.telemetry, prefs)
+  const aggCost = agg.telemetry && agg.telemetry.usd != null ? getCostParts(agg.telemetry.usd, prefs) : null
+  if (showBottomExif && items.length > 0 && (aggSpecHtml || aggPerfHtml || aggCost)) {
+    const unitLabel = isWf ? (zh ? '阶段合计' : 'steps total') : (zh ? '轮合计' : 'turns total')
+    const summaryBadge = agg.assistantCount >= 2 ? `<span class="exif-summary-badge">${agg.assistantCount} ${unitLabel}</span>` : ''
+    const costColHtml = aggCost
+      ? `<div class="exif-cost-col"><div class="exif-cost-primary">${escapeHtml(aggCost.primary)}</div>${aggCost.secondary ? `<div class="exif-cost-sub">${escapeHtml(aggCost.secondary)}</div>` : ''}</div>`
+      : ''
+    exifHtml = `<div class="exif-strip${aggCost ? '' : ' is-no-cost'}"><div class="exif-main">${summaryBadge || aggSpecHtml ? `<div class="exif-spec-row">${summaryBadge}${aggSpecHtml}</div>` : ''}${aggPerfHtml ? `<div class="exif-perf-row">${aggPerfHtml}</div>` : ''}</div>${costColHtml}</div>`
+  }
+
+  // 5. Imprint
+  const imprint = buildImprintBundle({
+    showImprint: prefs.showImprint !== false,
+    effectiveTheme,
+    themeBundle,
+    hostMode,
+    hostTokens,
+    stampStyle: prefs.stampStyle,
+    stampDepth: prefs.stampDepth,
+    waxColor: prefs.waxColor,
+    imprintTitle: prefs.imprintTitle,
+    imprintSub: prefs.imprintSub,
+    showStampDate: prefs.showStampDate !== false,
+    dateStamp,
+    width,
+    uid: payload.uid || 'card',
+  })
+
+  return {
+    effectiveTheme,
+    themeBundle,
+    isDark: Boolean(tokens.isDark),
+    chromeHtml,
+    ribbonHtml,
+    messagesHtml,
+    exifHtml,
+    imprint,
+    width,
+  }
+}
+
+function buildMarkdownExport(payload) {
+  const ctx = payload.context || {}
+  const prefs = Object.assign({}, DEFAULT_PREFS, payload.prefs || {})
+  const items = Array.isArray(payload.messages) ? payload.messages : []
+  const title = String(payload.title || ctx.title || 'Kettu Share').trim()
+  const header = `# ${title}\n\n`
+  const body = items
+    .map((m) => {
+      if (prefs.mdStyle === 'quote') {
+        const who =
+          m.role === 'user'
+            ? `**${prefs.userName || 'You'}**`
+            : ctx.scenario === 'bot'
+              ? `**${prefs.botName || ctx.botName || 'Kettu'}**`
+              : `**${getAgentBadgeMeta(m.agent).label}**${m.stepName ? ` · Step ${m.stepNum} ${m.stepName}` : ''}`
+        return `### ${who}\n\n${m.markdown}`
+      }
+      return m.markdown
+    })
+    .join('\n\n---\n\n')
+  const footer =
+    prefs.showImprint !== false
+      ? `\n\n---\n*${prefs.imprintTitle || 'SHARED VIA KETTU'}${prefs.imprintSub ? ` — ${prefs.imprintSub}` : ''}*`
+      : ''
+  return header + body + footer
+}
+
+// ============================================================================
+// Standalone Offline HTML Artifact Generator
+// Includes built-in Mobile/Desktop PNG Exporter (zero CDN, pure SVG stamp
+// overlay + pixel check + full Canvas 2D fallback so iOS WebKit never blanks!)
+// ============================================================================
+
+function buildSingleThemeCssRule(id, t) {
+  const vars = buildThemeCssVarsRecord(t)
+  const lines = Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`)
+  return `.export-backdrop[data-card-theme="${id}"] {\n${lines.join('\n')}\n}`
+}
+
+function buildThemeCssRules(extraThemes) {
+  const parts = Object.keys(THEME_TOKENS).map((id) => buildSingleThemeCssRule(id, THEME_TOKENS[id]))
+  if (extraThemes && typeof extraThemes === 'object') {
+    for (const id of Object.keys(extraThemes)) {
+      if (extraThemes[id]) parts.push(buildSingleThemeCssRule(id, extraThemes[id]))
+    }
+  }
+  return parts.join('\n')
+}
+
+function buildStandaloneArtifactCss(extraThemes) {
+  return `
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: ${FONT_STACK_UI};
+  -webkit-font-smoothing: antialiased;
+  background: var(--page-bg, #ece9f2);
+  color: var(--page-fg, #1c1926);
+}
+.ks-art-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(250, 249, 252, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(38, 32, 54, 0.1);
+}
+body[data-page-dark="1"] .ks-art-bar {
+  background: rgba(22, 21, 28, 0.92);
+  border-bottom-color: rgba(232, 227, 245, 0.12);
+}
+.ks-art-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ks-art-select {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 120, 150, 0.28);
+  background: rgba(255, 255, 255, 0.9);
+  color: #1c1926;
+  font-size: 12px;
+  font-family: inherit;
+}
+body[data-page-dark="1"] .ks-art-select {
+  background: rgba(34, 32, 42, 0.95);
+  color: #f0eef6;
+}
+.ks-art-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 0;
+  background: #6b5594;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ks-art-btn:hover { opacity: 0.92; }
+.ks-art-btn.is-secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(128, 120, 150, 0.32);
+}
+.ks-art-stage {
+  display: flex;
+  justify-content: center;
+  padding: 20px 12px 48px;
+  overflow-x: auto;
+}
+${buildThemeCssRules(extraThemes)}
+.export-backdrop {
+  border-radius: 20px;
+  max-width: 100%;
+}
+.export-backdrop[data-backdrop="none"] { padding: 0; background: transparent; border-radius: 16px; }
+.export-backdrop[data-backdrop="matte"] { padding: 24px; background: var(--c-canvas-matte); }
+.export-backdrop[data-backdrop="ambient"] { padding: 28px; background: var(--c-canvas-grad); }
+@media (max-width: 520px) {
+  .export-backdrop[data-backdrop="matte"] { padding: 12px; }
+  .export-backdrop[data-backdrop="ambient"] { padding: 14px; }
+}
+.share-card {
+  width: 640px;
+  max-width: 100%;
+  background: var(--c-bg);
+  color: var(--c-text);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--c-shadow);
+}
+.share-card[data-font="sans"] { font-family: ${FONT_STACK_UI}; }
+.share-card[data-font="serif"] { font-family: ${FONT_STACK_SERIF}; }
+.share-card[data-font="system"] { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; }
+.card-chrome:empty, .card-workflow-ribbon:empty, .card-exif-bar:empty, .card-imprint:empty { display: none; }
+.chrome-macos {
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  align-items: center;
+  padding: 13px 18px;
+  background: var(--c-bg-chrome);
+  border-bottom: 1px solid var(--c-border-subtle);
+}
+.traffic-lights { display: flex; align-items: center; gap: 7px; }
+.traffic-lights span { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.tl-r { background: #ff5f57; } .tl-y { background: #febc2e; } .tl-g { background: #28c840; }
+.chrome-macos-title { text-align: center; font-size: 12.5px; font-weight: 600; color: var(--c-text-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chrome-macos-right { display: flex; justify-content: flex-end; }
+.chrome-model-pill { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 99px; color: var(--c-accent); background: var(--c-accent-soft); }
+.chrome-qq { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--c-bg-chrome); border-bottom: 1px solid var(--c-border-subtle); }
+.chrome-qq-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.chrome-qq-back { color: var(--c-text-muted); font-size: 18px; line-height: 1; }
+.chrome-qq-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1px solid var(--c-border); }
+.chrome-qq-avatar-svg { width: 30px; height: 30px; display: inline-flex; flex-shrink: 0; }
+.chrome-qq-info { display: flex; flex-direction: column; min-width: 0; }
+.chrome-qq-name-row { display: flex; align-items: center; gap: 6px; }
+.chrome-qq-name { font-size: 13.5px; font-weight: 650; color: var(--c-text); }
+.chrome-qq-badge { font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--c-accent-soft); color: var(--c-accent); }
+.chrome-qq-status { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--c-text-muted); }
+.online-dot { width: 6px; height: 6px; border-radius: 50%; background: #28b86a; display: inline-block; }
+.chrome-editorial { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 22px 24px 14px; border-bottom: 1px solid var(--c-border-subtle); }
+.chrome-ed-title { font-size: 17px; font-weight: 650; color: var(--c-text); }
+.chrome-ed-date { font-size: 11.5px; color: var(--c-text-muted); white-space: nowrap; }
+.chrome-context { padding: 15px 24px 13px; background: var(--c-bg-chrome); border-bottom: 1px solid var(--c-border-subtle); display: flex; flex-direction: column; gap: 6px; }
+.chrome-ctx-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.chrome-ctx-tags { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-family: ${FONT_STACK_MONO}; font-size: 11px; }
+.ctx-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; background: var(--c-bg-subtle); border: 1px solid var(--c-border-subtle); color: var(--c-text-sec); font-weight: 550; }
+.ctx-pill.is-repo { color: var(--c-accent); background: var(--c-accent-soft); border-color: transparent; font-weight: 650; }
+.ctx-pill.is-pr { color: #1f8a54; background: rgba(36, 158, 97, 0.12); border-color: rgba(36, 158, 97, 0.24); }
+.chrome-ctx-title { font-size: 15px; font-weight: 650; color: var(--c-text); line-height: 1.35; }
+.chrome-ctx-stat { font-family: ${FONT_STACK_MONO}; font-size: 10.5px; color: var(--c-text-muted); }
+.wf-ribbon-inner { padding: 10px 24px; background: var(--c-bg); border-bottom: 1px solid var(--c-border-subtle); display: flex; align-items: center; flex-wrap: wrap; gap: 6px 5px; }
+.wf-r-node { display: inline-flex; align-items: center; gap: 5px; padding: 3.5px 8px; border-radius: 7px; border: 1px solid var(--c-border-subtle); background: var(--c-bg-chrome); font-size: 11px; color: var(--c-text-muted); opacity: 0.62; }
+.wf-r-node.is-included { opacity: 1; border-color: var(--c-accent); background: var(--c-accent-soft); color: var(--c-text); }
+.wf-r-num { width: 15px; height: 15px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: ${FONT_STACK_MONO}; font-size: 9.5px; font-weight: 700; background: rgba(36, 158, 97, 0.16); color: #1f8a54; }
+.wf-r-name { font-weight: 600; }
+.wf-r-agent { font-family: ${FONT_STACK_MONO}; font-size: 9.5px; color: var(--c-text-muted); }
+.wf-r-arrow { font-size: 10.5px; color: var(--c-text-muted); opacity: 0.4; }
+.c-step-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; padding: 6px 11px; border-radius: 8px; background: var(--c-bg-subtle); border-left: 3px solid var(--c-accent); }
+.c-step-banner-left { display: inline-flex; align-items: center; gap: 7px; }
+.c-step-code { font-family: ${FONT_STACK_MONO}; font-size: 10px; font-weight: 700; color: var(--c-accent); }
+.c-step-title { font-size: 12.5px; font-weight: 650; color: var(--c-text); }
+.c-step-meta { font-family: ${FONT_STACK_MONO}; font-size: 10.5px; color: var(--c-text-muted); }
+.card-messages { padding: 24px 28px 22px; display: flex; flex-direction: column; gap: 20px; }
+.share-card[data-width="440"] .card-messages { padding: 18px 18px 16px; gap: 16px; }
+.card-empty { padding: 36px 20px; text-align: center; color: var(--c-text-muted); }
+.c-msg-kettu { display: flex; flex-direction: column; gap: 8px; }
+.c-sender-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.c-sender-left { display: inline-flex; align-items: center; gap: 8px; }
+.c-sender-name { font-size: 12.5px; font-weight: 650; color: var(--c-text); }
+.c-sender-spec, .c-standalone-spec, .c-qq-spec { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; color: var(--c-text-muted); }
+.c-avatar, .c-avatar-svg { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex-shrink: 0; display: inline-flex; }
+.c-user-monogram { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; background: var(--c-accent-soft); color: var(--c-accent); border: 1px solid var(--c-border); flex-shrink: 0; }
+.c-agent-monogram { width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-family: ${FONT_STACK_MONO}; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+.c-agent-monogram.is-claude { background: rgba(212, 102, 58, 0.14); color: #c8582c; }
+.c-agent-monogram.is-antigravity { background: var(--c-accent-soft); color: var(--c-accent); }
+.c-agent-monogram.is-codex { background: rgba(34, 152, 98, 0.14); color: #1d8556; }
+.c-qq-agent-monogram { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; }
+.c-kettu-user-box { padding: 12px 15px; border-radius: 12px; background: var(--c-bg-user-bubble); color: var(--c-text); font-size: 14.5px; line-height: 1.65; }
+.c-msg-qq { display: flex; align-items: flex-start; gap: 10px; }
+.c-msg-qq.is-user { flex-direction: row-reverse; }
+.c-qq-avatar, .c-qq-avatar-svg { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; display: inline-flex; }
+.c-qq-user-monogram { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: var(--c-accent-soft); color: var(--c-accent); flex-shrink: 0; }
+.c-qq-col { display: flex; flex-direction: column; gap: 4px; max-width: 86%; min-width: 0; }
+.c-msg-qq.is-user .c-qq-col { align-items: flex-end; }
+.c-qq-head-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 3px; }
+.c-qq-name { font-size: 11.5px; font-weight: 600; color: var(--c-text-muted); }
+.c-qq-bubble { padding: 12px 15px; border-radius: 4px 14px 14px 14px; background: var(--c-bg-qq-bot); color: var(--c-text); border: 1px solid var(--c-border-subtle); max-width: 100%; }
+.c-msg-qq.is-user .c-qq-bubble { border-radius: 14px 4px 14px 14px; background: var(--c-bg-qq-user); color: var(--c-fg-qq-user); border-color: transparent; }
+.c-prose { font-size: 14.5px; line-height: 1.72; color: inherit; word-break: break-word; }
+.c-prose p { margin: 0 0 11px; } .c-prose p:last-child { margin-bottom: 0; }
+.c-prose strong { font-weight: 650; }
+.c-prose hr { border: 0; border-top: 1px solid var(--c-border-subtle); margin: 14px 0; }
+.c-prose code { font-family: ${FONT_STACK_MONO}; font-size: 0.85em; padding: 1.5px 5px; border-radius: 5px; background: var(--c-bg-subtle); }
+.c-prose h2, .c-prose h3, .c-prose h4 { margin: 12px 0 8px; line-height: 1.35; }
+.c-prose .c-list { margin: 0 0 11px; padding-left: 20px; }
+.c-prose .c-quote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--c-accent); background: var(--c-bg-subtle); border-radius: 0 8px 8px 0; }
+.c-prose .c-link { color: var(--c-accent); text-decoration: underline; }
+.c-tool-trace { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 9px; }
+.c-trace-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2.5px 8px; border-radius: 6px; background: var(--c-bg-subtle); border: 1px solid var(--c-border-subtle); font-family: ${FONT_STACK_MONO}; font-size: 10.5px; color: var(--c-text-sec); }
+.c-trace-kind { font-weight: 700; color: var(--c-accent); }
+.c-trace-chip.is-pass .c-trace-kind { color: #1f8a54; }
+.c-tool-strip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; margin-bottom: 8px; border-radius: 7px; background: var(--c-bg-subtle); border: 1px solid var(--c-border-subtle); font-size: 11.5px; color: var(--c-text-muted); }
+.c-code-wrap { margin: 11px 0; border-radius: 10px; background: var(--c-bg-code); border: 1px solid var(--c-border-subtle); overflow: hidden; }
+.c-code-bar { display: flex; justify-content: space-between; align-items: center; padding: 5px 12px; font-family: ${FONT_STACK_MONO}; font-size: 10.5px; color: var(--c-text-muted); border-bottom: 1px solid var(--c-border-subtle); }
+.c-code-bar-right { display: inline-flex; align-items: center; gap: 8px; }
+.c-code-pre { margin: 0; padding: 11px 13px; font-family: ${FONT_STACK_MONO}; font-size: 12px; line-height: 1.6; overflow-x: auto; color: var(--c-text); }
+.c-code-pre.is-static-wrap { overflow-x: visible; padding: 9px 0; }
+.c-code-pre.is-diff-scroll { overflow-x: auto; padding: 9px 0; }
+.c-code-lines { display: table; width: 100%; border-collapse: collapse; }
+.c-code-row { display: table-row; }
+.c-code-ln { display: table-cell; width: 34px; padding: 0 9px 0 8px; text-align: right; vertical-align: top; user-select: none; color: var(--c-text-muted); opacity: 0.56; font-size: 10.5px; border-right: 1px solid var(--c-border-subtle); }
+.c-code-txt { display: table-cell; padding: 0 13px 0 11px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.c-code-row.is-diff-add .c-code-txt { background: rgba(36, 158, 97, 0.14); color: #166b41; }
+.c-code-row.is-diff-del .c-code-txt { background: rgba(214, 58, 76, 0.13); color: #a82436; }
+.c-code-row.is-diff-hunk .c-code-txt { background: var(--c-accent-soft); color: var(--c-accent); }
+.export-backdrop[data-card-dark="true"] .c-code-row.is-diff-add .c-code-txt,
+.export-backdrop[data-card-theme="dark"] .c-code-row.is-diff-add .c-code-txt,
+.export-backdrop[data-card-theme="wisteria-dark"] .c-code-row.is-diff-add .c-code-txt,
+.export-backdrop[data-card-theme="rose-dark"] .c-code-row.is-diff-add .c-code-txt,
+.export-backdrop[data-card-theme="tokyo-night"] .c-code-row.is-diff-add .c-code-txt { background: rgba(66, 204, 134, 0.14); color: #7ee8b0; }
+.export-backdrop[data-card-dark="true"] .c-code-row.is-diff-del .c-code-txt,
+.export-backdrop[data-card-theme="dark"] .c-code-row.is-diff-del .c-code-txt,
+.export-backdrop[data-card-theme="wisteria-dark"] .c-code-row.is-diff-del .c-code-txt,
+.export-backdrop[data-card-theme="rose-dark"] .c-code-row.is-diff-del .c-code-txt,
+.export-backdrop[data-card-theme="tokyo-night"] .c-code-row.is-diff-del .c-code-txt { background: rgba(242, 92, 112, 0.15); color: #ff98a6; }
+.c-table-scroll { width: 100%; overflow-x: auto; margin: 11px 0; border-radius: 9px; border: 1px solid var(--c-border-subtle); }
+.c-table { width: 100%; border-collapse: collapse; margin: 11px 0; font-size: 12.5px; }
+.c-table th, .c-table td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--c-border-subtle); vertical-align: top; }
+.c-table th { font-weight: 600; color: var(--c-text-sec); background: var(--c-bg-subtle); white-space: nowrap; }
+.c-table-cards { display: flex; flex-direction: column; gap: 8px; margin: 11px 0; }
+.c-tcard { border-radius: 10px; border: 1px solid var(--c-border-subtle); background: var(--c-bg-chrome); overflow: hidden; }
+.c-tcard-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; background: var(--c-bg-subtle); border-bottom: 1px solid var(--c-border-subtle); }
+.c-tcard-title { font-size: 12.5px; font-weight: 650; color: var(--c-text); }
+.c-tcard-tag { font-size: 11px; font-weight: 600; color: var(--c-accent); background: var(--c-accent-soft); padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+.c-tcard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: 9px 12px 10px; }
+.share-card[data-width="440"] .c-tcard-grid, .c-qq-bubble .c-tcard-grid { grid-template-columns: 1fr; gap: 6px; }
+.c-tcard-kv { display: flex; flex-direction: column; gap: 1.5px; min-width: 0; }
+.c-tcard-k { font-size: 10px; font-weight: 600; color: var(--c-text-muted); }
+.c-tcard-v { font-size: 12px; line-height: 1.45; color: var(--c-text); word-break: break-word; }
+.c-turn-divider { height: 1px; background: var(--c-border-subtle); margin: 2px 0; }
+.spec-agent-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-accent); display: inline-block; }
+.spec-agent-name { font-weight: 650; color: var(--c-text); }
+.spec-model-name { font-weight: 550; color: var(--c-text-sec); }
+.spec-sep { opacity: 0.35; }
+.spec-effort-pill { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px; background: var(--c-accent-soft); color: var(--c-accent); font-family: ${FONT_STACK_MONO}; font-size: 10px; font-weight: 600; }
+.exif-strip { padding: 12px 28px; background: var(--c-bg); border-top: 1px dashed var(--c-border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+.exif-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.exif-spec-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--c-text-sec); }
+.exif-perf-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-family: ${FONT_STACK_MONO}; font-size: 10.5px; color: var(--c-text-muted); }
+.exif-summary-badge { padding: 1px 6px; border-radius: 5px; background: var(--c-bg-subtle); color: var(--c-text-sec); font-size: 10px; font-weight: 600; }
+.exif-cost-col { display: flex; flex-direction: column; align-items: flex-end; padding-left: 16px; border-left: 1px solid var(--c-border-subtle); flex-shrink: 0; font-family: ${FONT_STACK_MONO}; text-align: right; }
+.exif-cost-primary { font-size: 13px; font-weight: 650; color: var(--c-text); }
+.exif-cost-sub { font-size: 10px; color: var(--c-text-muted); }
+.c-inline-telemetry { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--c-border-subtle); font-family: ${FONT_STACK_MONO}; font-size: 10.5px; color: var(--c-text-muted); }
+.c-inline-left { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; }
+.c-inline-cost { display: inline-flex; align-items: baseline; gap: 4px; margin-left: auto; }
+.c-inline-cost-main { font-weight: 600; color: var(--c-text-sec); }
+.imprint-band { background: var(--c-stamp-band); border-top: 1px solid var(--c-stamp-rule); }
+.imprint-svg-stage { display: block; width: 100%; height: auto; }
+.imprint-wax-band { background: var(--c-stamp-band); border-top: 1px solid var(--c-stamp-rule); padding: 20px 28px 22px; position: relative; overflow: hidden; }
+.wax-envelope-lines { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%; }
+.wax-footer-inner { position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; }
+.wax-left-group { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+.wax-seal-svg { width: 62px; height: 62px; flex-shrink: 0; display: block; }
+.wax-copy-svg { flex: 1; min-width: 0; height: 50px; display: block; }
+.share-card[data-width="440"] .exif-strip { padding: 12px 18px; }
+.share-card[data-width="440"] .imprint-wax-band { padding: 18px; }
+.share-card[data-width="440"] .wax-seal-svg { width: 54px; height: 54px; }
+.ks-png-dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: 90vh;
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid rgba(128, 120, 150, 0.25);
+  background: #ffffff;
+  color: #1c1926;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+body[data-page-dark="1"] .ks-png-dialog { background: #19181e; color: #f0eef6; }
+.ks-png-dialog::backdrop { background: rgba(12, 10, 18, 0.62); }
+.ks-png-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid rgba(128, 120, 150, 0.16); font-weight: 650; }
+.ks-png-tip { padding: 10px 16px; font-size: 12.5px; line-height: 1.5; background: rgba(107, 85, 148, 0.1); }
+.ks-png-preview-wrap { padding: 12px 16px; max-height: 58vh; overflow: auto; text-align: center; background: rgba(128, 120, 150, 0.08); }
+.ks-png-preview-wrap img { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); -webkit-touch-callout: default; user-select: auto; }
+.ks-png-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid rgba(128, 120, 150, 0.16); }
+@media print { .ks-art-bar, .ks-png-dialog { display: none !important; } .ks-art-stage { padding: 0; } }
+`
+}
+
+function buildArtifactInlineExporterScript(artifactDataJson, extraThemes, extraDeboss) {
+  const mergedThemes = Object.assign({}, THEME_TOKENS, extraThemes || {})
+  const mergedDeboss = Object.assign({}, DEBOSS_PALETTES, extraDeboss || {})
+  // Pure offline JS embedded inside the HTML Artifact:
+  // 1) Supports live switching of theme / width / stamp / table mode
+  // 2) Renders Retina PNG (@2x/@3x) via foreignObject + separate crisp pure-SVG imprint overlay
+  // 3) Pixel-checks the output and automatically falls back to pure Canvas 2D card rendering
+  //    if iOS WebKit / Safari blocks foreignObject rasterization (never outputs a blank image!)
+  // 4) Displays <img> for iOS long-press "Save to Photos" + Web Share API / download button.
+  return `
+(function () {
+  var DATA = ${artifactDataJson};
+  var THEMES_MAP = ${JSON.stringify(mergedThemes)};
+  var DEBOSS_MAP = ${JSON.stringify(mergedDeboss)};
+  var DEPTH_MAP = ${JSON.stringify(DEPTH_MULT)};
+  var WAX_LIST = ${JSON.stringify(WAX_PIGMENTS)};
+  var FOX = ${JSON.stringify(KETTU_OFFICIAL)};
+  var state = {
+    theme: DATA.effectiveTheme || 'wisteria-light',
+    width: Number(DATA.width || 640),
+    stampStyle: DATA.stampStyle || 'deboss',
+    stampDepth: DATA.stampDepth || 'crisp',
+    waxColor: DATA.waxColor || 'burgundy',
+    tableMode: DATA.tableMode || 'auto-card',
+    scale: Number(DATA.pngScale || 2),
+  };
+  var backdrop = document.getElementById('exportBackdrop');
+  var card = document.getElementById('shareCard');
+  var imprintEl = document.getElementById('cardImprint');
+  var themeSel = document.getElementById('artThemeSel');
+  var widthSel = document.getElementById('artWidthSel');
+  var stampSel = document.getElementById('artStampSel');
+  var tableSel = document.getElementById('artTableSel');
+  var exportBtn = document.getElementById('artExportPngBtn');
+  var statusEl = document.getElementById('artStatusText');
+  var dlg = document.getElementById('ksPngDialog');
+  var dlgImg = document.getElementById('ksPngImg');
+  var dlgShareBtn = document.getElementById('ksPngShareBtn');
+  var dlgDlLink = document.getElementById('ksPngDownloadLink');
+  var dlgCloseBtn = document.getElementById('ksPngCloseBtn');
+  var lastBlob = null;
+  var lastDataUrl = '';
+  var svgUid = 0;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function scaleRgba(str, mult) {
+    var m = String(str).match(/rgba\\(([^,]+),([^,]+),([^,]+),([^)]+)\\)/);
+    if (!m) return str;
+    var a = Math.max(0.04, Math.min(0.98, parseFloat(m[4]) * mult));
+    return 'rgba(' + m[1].trim() + ',' + m[2].trim() + ',' + m[3].trim() + ',' + a.toFixed(3) + ')';
+  }
+  function buildFilter(fid, pal, depthKey) {
+    var dm = DEPTH_MAP[depthKey] || DEPTH_MAP.crisp;
+    return '<filter id="' + fid + '" x="-6%" y="-18%" width="112%" height="145%" color-interpolation-filters="sRGB">' +
+      '<feOffset in="SourceAlpha" dy="' + (pal.dy * dm.dy).toFixed(2) + '" result="dn"/>' +
+      '<feGaussianBlur in="dn" stdDeviation="' + (pal.sigma * dm.sigma).toFixed(2) + '" result="dnb"/>' +
+      '<feComposite in="SourceAlpha" in2="dnb" operator="out" result="im"/>' +
+      '<feFlood flood-color="' + scaleRgba(pal.shadow, dm.sh) + '" result="shColor"/>' +
+      '<feComposite in="shColor" in2="im" operator="in" result="inner"/>' +
+      '<feComposite in="dn" in2="SourceAlpha" operator="out" result="hm"/>' +
+      '<feFlood flood-color="' + scaleRgba(pal.hi, dm.hi) + '" result="hiColor"/>' +
+      '<feComposite in="hiColor" in2="hm" operator="in" result="hi"/>' +
+      '<feMerge><feMergeNode in="hi"/><feMergeNode in="SourceGraphic"/><feMergeNode in="inner"/></feMerge></filter>';
+  }
+  function buildFoxDie(mid, x, y, w, fill, gw) {
+    var s = w / 646;
+    return {
+      mask: '<mask id="' + mid + '" maskUnits="userSpaceOnUse" x="280" y="300" width="680" height="650"><rect x="280" y="300" width="680" height="650" fill="black"/>' +
+        '<g fill="white"><path d="' + FOX.earLeft + '"/><path d="' + FOX.earRight + '"/><path d="' + FOX.forehead + '"/><path d="' + FOX.cheekLeft + '"/><path d="' + FOX.cheekRight + '"/></g>' +
+        '<g fill="none" stroke="black" stroke-width="' + (gw || 24) + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + FOX.domeSeam + '"/><path d="' + FOX.cheekSeamL + '"/><path d="' + FOX.cheekSeamR + '"/></g></mask>',
+      shape: '<g transform="translate(' + x + ' ' + y + ') scale(' + s.toFixed(5) + ') translate(-297 -324)"><g mask="url(#' + mid + ')" fill="' + fill + '"><path d="' + FOX.earLeft + '"/><path d="' + FOX.earRight + '"/><path d="' + FOX.forehead + '"/><path d="' + FOX.cheekLeft + '"/><path d="' + FOX.cheekRight + '"/></g></g>'
+    };
+  }
+  function buildImprintSvg(W) {
+    if (!DATA.showImprint) return { svg: '', width: W, height: 0 };
+    var t = THEMES_MAP[state.theme] || THEMES_MAP['wisteria-light'];
+    var pal = DEBOSS_MAP[state.theme] || DEBOSS_MAP['wisteria-light'];
+    var compact = W <= 440;
+    var padX = compact ? 20 : 28;
+    var uid = String(++svgUid);
+    var fid = 'art-deb-' + uid;
+    var brand = esc(DATA.imprintTitle || 'SHARED VIA KETTU');
+    var sub = esc(DATA.imprintSub || '');
+    var dateStamp = DATA.showStampDate ? esc(DATA.dateStamp || '') : '';
+    var st = state.stampStyle;
+    var stampF = 'Didot, Times New Roman, Songti SC, Georgia, serif';
+    var monoF = 'SF Mono, Menlo, monospace';
+    if (st === 'seal') {
+      var cx = W / 2, H = dateStamp ? 116 : 98;
+      var fox = buildFoxDie('am-' + uid, cx - 18, 18, 36, pal.face, 24);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">' +
+        '<defs>' + buildFilter(fid, pal, state.stampDepth) + fox.mask + '</defs>' +
+        '<rect width="' + W + '" height="' + H + '" fill="' + t.stampBand + '"/>' +
+        '<line x1="0" y1="0.5" x2="' + W + '" y2="0.5" stroke="' + t.stampRule + '" stroke-width="1"/>' +
+        '<line x1="' + (padX + 12) + '" y1="36" x2="' + (cx - 32) + '" y2="36" stroke="' + pal.rule + '" stroke-width="1"/>' +
+        '<line x1="' + (cx + 32) + '" y1="36" x2="' + (W - padX - 12) + '" y2="36" stroke="' + pal.rule + '" stroke-width="1"/>' +
+        '<g filter="url(#' + fid + ')" fill="' + pal.face + '">' + fox.shape +
+        '<text x="' + cx + '" y="73" text-anchor="middle" font-family="' + stampF + '" font-size="' + (compact ? 12.5 : 14) + '" font-weight="700" letter-spacing="3.6">' + brand + '</text>' +
+        (sub ? '<text x="' + cx + '" y="90" text-anchor="middle" font-family="' + stampF + '" font-size="9.5" font-weight="600" letter-spacing="2.2" fill="' + pal.subFace + '">' + sub + '</text>' : '') +
+        (dateStamp ? '<text x="' + cx + '" y="106" text-anchor="middle" font-family="' + monoF + '" font-size="8.8" letter-spacing="1.4" fill="' + pal.subFace + '">' + dateStamp + '</text>' : '') +
+        '</g></svg>';
+      return { svg: svg, width: W, height: H };
+    }
+    if (st === 'wax') {
+      var p = WAX_LIST.find(function (x) { return x.id === state.waxColor; }) || WAX_LIST[0];
+      var Hw = compact ? (dateStamp ? 104 : 94) : 104;
+      var sz = compact ? 54 : 62;
+      var sx = compact ? 18 : 28;
+      var sy = Math.round((Hw - sz) / 2);
+      var sc = (sz / 112).toFixed(5);
+      var cx2 = sx + sz + 14;
+      var foxW = buildFoxDie('awm-' + uid, 33.5, 35.5, 45, p.foxFill, 26);
+      var blob = 'M56 5 C65 4.2, 74 7.8, 82 11.4 C90 15, 97.6 21.8, 102.2 30.8 C106.4 39, 107.6 49.4, 106 59.4 C104.5 69.2, 102.2 78.6, 95.8 86.6 C89.6 94.4, 80.4 99.6, 70.6 103.2 C61.2 106.6, 50.2 107.6, 40.4 104.4 C30.6 101.2, 22.8 94.6, 16.2 86.8 C9.8 79.2, 5.2 69.8, 4.8 59.2 C4.4 49.2, 7.6 38.8, 12.8 29.8 C18 20.8, 25.4 14.2, 34.4 10 C42.2 6.4, 48.2 5.6, 56 5 Z';
+      var svgW = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Hw + '" width="' + W + '" height="' + Hw + '">' +
+        '<defs>' + buildFilter(fid, pal, state.stampDepth) + foxW.mask +
+        '<radialGradient id="go-' + uid + '" cx="36%" cy="30%" r="68%"><stop offset="0%" stop-color="' + p.light + '"/><stop offset="50%" stop-color="' + p.mid + '"/><stop offset="100%" stop-color="' + p.deep + '"/></radialGradient>' +
+        '<radialGradient id="gw-' + uid + '" cx="62%" cy="66%" r="66%"><stop offset="0%" stop-color="' + p.mid + '"/><stop offset="70%" stop-color="' + p.well + '"/><stop offset="100%" stop-color="' + p.deep + '"/></radialGradient>' +
+        '</defs><rect width="' + W + '" height="' + Hw + '" fill="' + t.stampBand + '"/>' +
+        '<line x1="0" y1="0.5" x2="' + W + '" y2="0.5" stroke="' + t.stampRule + '" stroke-width="1"/>' +
+        '<path d="M0 0 L' + (sx + Math.round(sz / 2)) + ' ' + Math.round(Hw / 2) + ' L0 ' + Hw + '" fill="none" stroke="' + t.waxSeam + '" stroke-width="1"/>' +
+        '<g transform="translate(' + sx + ' ' + sy + ') scale(' + sc + ')"><path d="' + blob + '" fill="url(#go-' + uid + ')"/><circle cx="56" cy="56" r="35" fill="url(#gw-' + uid + ')"/>' + foxW.shape + '</g>' +
+        '<g filter="url(#' + fid + ')" fill="' + pal.face + '">' +
+        '<text x="' + cx2 + '" y="' + (compact ? 38 : 47) + '" font-family="' + stampF + '" font-size="' + (compact ? 12.5 : 14.5) + '" font-weight="700" letter-spacing="3.2">' + brand + '</text>' +
+        (sub ? '<text x="' + cx2 + '" y="' + (compact ? 56 : 65) + '" font-family="Georgia, serif" font-style="italic" font-size="' + (compact ? 12 : 13.5) + '" font-weight="600" fill="' + pal.subFace + '">' + sub + '</text>' : '') +
+        (dateStamp ? (compact ? '<text x="' + cx2 + '" y="75" font-family="' + monoF + '" font-size="9" fill="' + pal.subFace + '">' + dateStamp + '</text>' : '<text x="' + (W - 28) + '" y="55" text-anchor="end" font-family="' + monoF + '" font-size="9.8" fill="' + pal.subFace + '">' + dateStamp + '</text>') : '') +
+        '</g></svg>';
+      return { svg: svgW, width: W, height: Hw };
+    }
+    var Hd = compact ? (dateStamp ? 94 : 76) : 76;
+    var fw = compact ? 31 : 35;
+    var tx = padX + (compact ? 42 : 48);
+    var foxEl = st === 'engraved'
+      ? '<g transform="translate(' + padX + ' ' + (compact ? 19 : 21) + ') scale(' + (fw / 646).toFixed(5) + ') translate(-297 -324)" fill="none" stroke="' + pal.face + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + FOX.earOuterL + '" stroke-width="26"/><path d="' + FOX.earOuterR + '" stroke-width="26"/><path d="' + FOX.domeSeam + '" stroke-width="26"/><path d="' + FOX.cheekOuterL + '" stroke-width="26"/><path d="' + FOX.cheekOuterR + '" stroke-width="26"/><path d="' + FOX.cheekSeamL + '" stroke-width="24"/><path d="' + FOX.cheekSeamR + '" stroke-width="24"/></g>'
+      : '';
+    var maskDef = '';
+    if (st !== 'engraved') {
+      var fd = buildFoxDie('ad-' + uid, padX, compact ? 18 : 21, fw, pal.face, 24);
+      maskDef = fd.mask;
+      foxEl = fd.shape;
+    }
+    var svgD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Hd + '" width="' + W + '" height="' + Hd + '">' +
+      '<defs>' + buildFilter(fid, pal, state.stampDepth) + maskDef + '</defs>' +
+      '<rect width="' + W + '" height="' + Hd + '" fill="' + t.stampBand + '"/>' +
+      '<line x1="0" y1="0.5" x2="' + W + '" y2="0.5" stroke="' + t.stampRule + '" stroke-width="1"/>' +
+      '<g filter="url(#' + fid + ')" fill="' + pal.face + '">' + foxEl +
+      '<text x="' + tx + '" y="' + (compact ? 32 : sub ? 35 : 43) + '" font-family="' + stampF + '" font-size="' + (compact ? 13 : 14.5) + '" font-weight="700" letter-spacing="3.2">' + brand + '</text>' +
+      (sub ? '<text x="' + tx + '" y="' + (compact ? 49 : 53) + '" font-family="' + (st === 'engraved' ? 'Georgia, serif' : stampF) + '" font-size="' + (st === 'engraved' ? 13 : 10) + '" font-weight="600" letter-spacing="' + (st === 'engraved' ? 0.8 : 2.1) + '" fill="' + pal.subFace + '">' + sub + '</text>' : '') +
+      (dateStamp ? (compact ? '<text x="' + tx + '" y="72" font-family="' + monoF + '" font-size="9.2" fill="' + pal.subFace + '">' + dateStamp + '</text>' : '<text x="' + (W - padX) + '" y="43" text-anchor="end" font-family="' + monoF + '" font-size="10" fill="' + pal.subFace + '">' + dateStamp + '</text>') : '') +
+      '</g></svg>';
+    return { svg: svgD, width: W, height: Hd };
+  }
+
+  function applyState() {
+    var t = THEMES_MAP[state.theme] || THEMES_MAP.light;
+    document.body.dataset.pageDark = t.isDark ? '1' : '0';
+    document.documentElement.style.setProperty('--page-bg', t.canvasMatte);
+    document.documentElement.style.setProperty('--page-fg', t.text);
+    backdrop.dataset.cardTheme = state.theme;
+    backdrop.dataset.cardDark = t.isDark ? 'true' : 'false';
+    card.style.width = state.width + 'px';
+    card.dataset.width = String(state.width);
+    var imp = buildImprintSvg(state.width);
+    imprintEl.innerHTML = imp.svg ? '<div class="imprint-band">' + imp.svg + '</div>' : '';
+    var tables = card.querySelectorAll('table.c-table');
+    tables.forEach(function (tbl) {
+      if (state.tableMode === 'auto-card' && !tbl.dataset.cardified) {
+        var headers = Array.from(tbl.querySelectorAll('thead th')).map(function (h) { return h.textContent.trim(); });
+        if (headers.length >= 3 || state.width <= 480) {
+          var rows = Array.from(tbl.querySelectorAll('tbody tr'));
+          var wrap = document.createElement('div');
+          wrap.className = 'c-table-cards';
+          wrap.dataset.fromTable = '1';
+          wrap.innerHTML = rows.map(function (tr) {
+            var cells = Array.from(tr.querySelectorAll('td')).map(function (td) { return td.innerHTML.trim(); });
+            if (!cells.length) return '';
+            var hasTag = cells.length >= 3 && cells[1].replace(/<[^>]+>/g, '').length <= 24;
+            var start = hasTag ? 2 : 1;
+            var kvs = cells.slice(start).map(function (v, idx) {
+              return '<div class="c-tcard-kv"><span class="c-tcard-k">' + esc(headers[start + idx] || '') + '</span><span class="c-tcard-v">' + v + '</span></div>';
+            }).join('');
+            return '<div class="c-tcard"><div class="c-tcard-head"><span class="c-tcard-title">' + cells[0] + '</span>' + (hasTag ? '<span class="c-tcard-tag">' + cells[1] + '</span>' : '') + '</div><div class="c-tcard-grid">' + kvs + '</div></div>';
+          }).join('');
+          tbl.style.display = 'none';
+          tbl.dataset.cardified = '1';
+          tbl.parentNode.insertBefore(wrap, tbl.nextSibling);
+        }
+      } else if (state.tableMode !== 'auto-card' && tbl.dataset.cardified) {
+        tbl.style.display = '';
+        delete tbl.dataset.cardified;
+        if (tbl.nextSibling && tbl.nextSibling.dataset && tbl.nextSibling.dataset.fromTable) {
+          tbl.nextSibling.remove();
+        }
+      }
+    });
+  }
+
+  function loadImage(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function (e) { reject(e); };
+      img.src = src;
+    });
+  }
+
+  function svgToDataUrl(svgStr) {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+  }
+
+  function isCanvasMostlyUniform(ctx, x, y, w, h) {
+    try {
+      var data = ctx.getImageData(x, y, Math.max(1, Math.min(w, 240)), Math.max(1, Math.min(h, 240))).data;
+      if (!data || data.length < 16) return true;
+      var r0 = data[0], g0 = data[1], b0 = data[2], a0 = data[3];
+      var diffCount = 0;
+      for (var i = 4; i < data.length; i += 16) {
+        if (Math.abs(data[i] - r0) + Math.abs(data[i + 1] - g0) + Math.abs(data[i + 2] - b0) + Math.abs(data[i + 3] - a0) > 18) {
+          diffCount++;
+          if (diffCount > 12) return false;
+        }
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function wrapCanvasText(ctx, text, maxW) {
+    var lines = [];
+    var paras = String(text || '').split('\\n');
+    for (var p = 0; p < paras.length; p++) {
+      var line = '';
+      var chars = Array.from(paras[p]);
+      if (chars.length === 0) { lines.push(''); continue; }
+      for (var i = 0; i < chars.length; i++) {
+        var test = line + chars[i];
+        if (ctx.measureText(test).width > maxW && line.length > 0) {
+          lines.push(line);
+          line = chars[i];
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  async function renderPureCanvasFallback(scale, impBundle) {
+    var t = THEMES_MAP[state.theme] || THEMES_MAP['wisteria-light'];
+    var pad = DATA.backdrop === 'none' ? 0 : 24;
+    var cardW = state.width;
+    var innerPad = cardW <= 440 ? 18 : 26;
+    var textW = cardW - innerPad * 2;
+    var measureCanvas = document.createElement('canvas');
+    var mctx = measureCanvas.getContext('2d');
+    var blocks = [];
+    var y = 0;
+
+    // Header
+    y += 52;
+    var msgs = DATA.messages || [];
+    for (var i = 0; i < msgs.length; i++) {
+      var m = msgs[i];
+      y += 24;
+      mctx.font = '14px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+      var lines = wrapCanvasText(mctx, m.markdown || '', m.role === 'user' ? textW - 28 : textW);
+      var boxH = Math.max(24, lines.length * 22) + (m.role === 'user' ? 22 : 6);
+      blocks.push({ msg: m, lines: lines, height: boxH });
+      y += boxH + 16;
+    }
+    var bodyH = Math.max(120, y + 12);
+    var impH = impBundle.height || 0;
+    var cardH = bodyH + impH;
+    var totalW = cardW + pad * 2;
+    var totalH = cardH + pad * 2;
+
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(totalW * scale);
+    canvas.height = Math.round(totalH * scale);
+    var ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = DATA.backdrop === 'none' ? t.bg : t.canvasMatte;
+    ctx.fillRect(0, 0, totalW, totalH);
+
+    ctx.save();
+    roundRectPath(ctx, pad, pad, cardW, cardH, 16);
+    ctx.fillStyle = t.bg;
+    ctx.fill();
+    ctx.clip();
+
+    // Top chrome bar
+    ctx.fillStyle = t.bgChrome;
+    ctx.fillRect(pad, pad, cardW, 46);
+    ctx.fillStyle = '#ff5f57'; ctx.beginPath(); ctx.arc(pad + 20, pad + 23, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#febc2e'; ctx.beginPath(); ctx.arc(pad + 36, pad + 23, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#28c840'; ctx.beginPath(); ctx.arc(pad + 52, pad + 23, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = t.textSec;
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(DATA.title || 'Kettu Share').slice(0, 36), pad + cardW / 2, pad + 27);
+    ctx.textAlign = 'left';
+
+    var cy = pad + 64;
+    for (var b = 0; b < blocks.length; b++) {
+      var blk = blocks[b];
+      var isU = blk.msg.role === 'user';
+      ctx.fillStyle = t.textMuted;
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+      var who = isU ? (DATA.userName || 'You') : (blk.msg.agent || DATA.botName || 'Kettu');
+      ctx.fillText(who, pad + innerPad, cy);
+      cy += 10;
+      if (isU) {
+        roundRectPath(ctx, pad + innerPad, cy, textW, blk.height, 12);
+        ctx.fillStyle = t.bgUserBubble;
+        ctx.fill();
+      }
+      ctx.fillStyle = t.text;
+      ctx.font = '14px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+      var ty = cy + (isU ? 24 : 16);
+      var tx = pad + innerPad + (isU ? 14 : 0);
+      for (var li = 0; li < blk.lines.length; li++) {
+        ctx.fillText(blk.lines[li], tx, ty);
+        ty += 22;
+      }
+      cy += blk.height + 16;
+    }
+
+    if (impBundle.svg && impH > 0) {
+      try {
+        var impImg = await loadImage(svgToDataUrl(impBundle.svg));
+        ctx.drawImage(impImg, pad, pad + bodyH, cardW, impH);
+      } catch (e) {
+        ctx.fillStyle = t.stampBand;
+        ctx.fillRect(pad, pad + bodyH, cardW, impH);
+        ctx.fillStyle = t.textMuted;
+        ctx.font = '700 13px Georgia, serif';
+        ctx.fillText(DATA.imprintTitle || 'SHARED VIA KETTU', pad + innerPad, pad + bodyH + 34);
+      }
+    }
+    ctx.restore();
+    return canvas;
+  }
+
+  async function renderPng() {
+    var zh = !DATA.locale || String(DATA.locale).toLowerCase().indexOf('zh') === 0;
+    exportBtn.disabled = true;
+    statusEl.textContent = zh ? '正在合成高清长图…' : 'Rendering Retina PNG…';
+    try {
+      var scale = state.scale;
+      var t = THEMES_MAP[state.theme] || THEMES_MAP['wisteria-light'];
+      var cardW = Math.round(card.getBoundingClientRect().width) || state.width;
+      var pad = DATA.backdrop === 'none' ? 0 : (cardW <= 440 ? 16 : 24);
+      var impBundle = buildImprintSvg(cardW);
+
+      // Hide DOM imprint during foreignObject capture so we overlay pure crisp SVG stamp separately!
+      var prevImpDisp = imprintEl.style.display;
+      imprintEl.style.display = 'none';
+      var bodyH = Math.ceil(card.getBoundingClientRect().height);
+      var clone = card.cloneNode(true);
+      var cloneImp = clone.querySelector('#cardImprint');
+      if (cloneImp) cloneImp.remove();
+      imprintEl.style.display = prevImpDisp;
+
+      var styleTags = Array.from(document.querySelectorAll('style')).map(function (s) { return s.textContent; }).join('\\n');
+      var themeVars = '--c-bg:' + t.bg + ';--c-bg-chrome:' + t.bgChrome + ';--c-bg-subtle:' + t.bgSubtle +
+        ';--c-bg-code:' + t.bgCode + ';--c-bg-user-bubble:' + t.bgUserBubble + ';--c-bg-qq-user:' + t.bgQqUser +
+        ';--c-fg-qq-user:' + t.fgQqUser + ';--c-bg-qq-bot:' + t.bgQqBot + ';--c-border:' + t.border +
+        ';--c-border-subtle:' + t.borderSubtle + ';--c-text:' + t.text + ';--c-text-sec:' + t.textSec +
+        ';--c-text-muted:' + t.textMuted + ';--c-accent:' + t.accent + ';--c-accent-soft:' + t.accentSoft +
+        ';--c-stamp-band:' + t.stampBand + ';--c-stamp-rule:' + t.stampRule + ';--c-wax-seam:' + t.waxSeam + ';';
+
+      var serialized = new XMLSerializer().serializeToString(clone);
+      var safeCss = '<![CDATA[\\n' + styleTags.replace(/\\]\\]>/g, ']]]]><![CDATA[>') + '\\n]]>';
+      var foSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + cardW + '" height="' + bodyH + '">' +
+        '<foreignObject x="0" y="0" width="100%" height="100%">' +
+        '<div xmlns="http://www.w3.org/1999/xhtml" class="export-backdrop" data-card-theme="' + esc(state.theme) + '" data-card-dark="' + (t.isDark ? 'true' : 'false') + '" style="padding:0;background:transparent;' + themeVars + '">' +
+        '<style>' + safeCss + '</style>' + serialized + '</div></foreignObject></svg>';
+
+      var impH = impBundle.height || 0;
+      var totalW = cardW + pad * 2;
+      var totalH = bodyH + impH + pad * 2;
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(totalW * scale);
+      canvas.height = Math.round(totalH * scale);
+      var ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = DATA.backdrop === 'none' ? t.bg : t.canvasMatte;
+      ctx.fillRect(0, 0, totalW, totalH);
+
+      var usedFallback = false;
+      try {
+        var bodyImg = await loadImage(svgToDataUrl(foSvg));
+        ctx.save();
+        roundRectPath(ctx, pad, pad, cardW, bodyH + impH, 16);
+        ctx.fillStyle = t.bg;
+        ctx.fill();
+        ctx.clip();
+        ctx.drawImage(bodyImg, pad, pad, cardW, bodyH);
+        if (impBundle.svg && impH > 0) {
+          var impImg = await loadImage(svgToDataUrl(impBundle.svg));
+          ctx.drawImage(impImg, pad, pad + bodyH, cardW, impH);
+        }
+        ctx.restore();
+        if (isCanvasMostlyUniform(ctx, Math.round((pad + 16) * scale), Math.round((pad + 16) * scale), Math.round((cardW - 32) * scale), Math.round(Math.min(bodyH - 24, 200) * scale))) {
+          usedFallback = true;
+        }
+      } catch (err) {
+        usedFallback = true;
+      }
+
+      if (usedFallback) {
+        canvas = await renderPureCanvasFallback(scale, impBundle);
+      }
+
+      lastDataUrl = canvas.toDataURL('image/png');
+      lastBlob = await new Promise(function (res) { canvas.toBlob(res, 'image/png'); });
+      dlgImg.src = lastDataUrl;
+      var safeName = 'kettu-share-' + String(DATA.title || 'card').replace(/[^\\w\\u4e00-\\u9fa5-]+/g, '-').slice(0, 28) + '.png';
+      dlgDlLink.href = lastDataUrl;
+      dlgDlLink.download = safeName;
+      var canNativeShare = Boolean(navigator.share && lastBlob && typeof File !== 'undefined');
+      dlgShareBtn.style.display = canNativeShare ? '' : 'none';
+      statusEl.textContent = (zh ? '已生成 ' : 'Ready ') + canvas.width + '×' + canvas.height + ' PNG';
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', 'open');
+    } catch (e) {
+      statusEl.textContent = (zh ? '生成失败：' : 'Failed: ') + (e && e.message ? e.message : String(e));
+    } finally {
+      exportBtn.disabled = false;
+    }
+  }
+
+  themeSel.value = state.theme;
+  widthSel.value = String(state.width);
+  stampSel.value = state.stampStyle;
+  tableSel.value = state.tableMode;
+  themeSel.addEventListener('change', function () { state.theme = themeSel.value; applyState(); });
+  widthSel.addEventListener('change', function () { state.width = Number(widthSel.value); applyState(); });
+  stampSel.addEventListener('change', function () { state.stampStyle = stampSel.value; applyState(); });
+  tableSel.addEventListener('change', function () { state.tableMode = tableSel.value; applyState(); });
+  exportBtn.addEventListener('click', renderPng);
+  dlgCloseBtn.addEventListener('click', function () { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); });
+  dlgShareBtn.addEventListener('click', async function () {
+    if (!lastBlob || !navigator.share) return;
+    try {
+      var f = new File([lastBlob], dlgDlLink.download || 'kettu-share.png', { type: 'image/png' });
+      if (navigator.canShare && !navigator.canShare({ files: [f] })) return;
+      await navigator.share({ files: [f], title: DATA.title || 'Kettu Share' });
+    } catch (e) {}
+  });
+
+  applyState();
+  if (DATA.autoExportPng) {
+    setTimeout(renderPng, 260);
+  }
+})();
+`
+}
+
+function buildStandaloneArtifactHtml(payload) {
+  const zh = isZhLocale(payload.locale)
+  const prefs = Object.assign({}, DEFAULT_PREFS, payload.prefs || {})
+  const card = buildCardInnerHtml(
+    Object.assign({}, payload, {
+      staticExport: payload.staticExport === true || prefs.tableOverflow === 'auto-card',
+    }),
+  )
+  const effectiveTheme = card.effectiveTheme
+  const tokens = (card.themeBundle && card.themeBundle.tokens) || THEME_TOKENS[effectiveTheme] || THEME_TOKENS.light
+  const extraThemes = effectiveTheme === 'host' && card.themeBundle ? { host: card.themeBundle.tokens } : null
+  const extraDeboss = effectiveTheme === 'host' && card.themeBundle ? { host: card.themeBundle.deboss } : null
+  const title = escapeHtml(String(payload.title || (payload.context && payload.context.title) || 'Kettu Share'))
+  const dataForScript = {
+    locale: zh ? 'zh-CN' : 'en',
+    title: String(payload.title || (payload.context && payload.context.title) || 'Kettu Share'),
+    effectiveTheme,
+    width: card.width,
+    backdrop: prefs.backdrop || 'matte',
+    stampStyle: prefs.stampStyle || 'deboss',
+    stampDepth: prefs.stampDepth || 'crisp',
+    waxColor: prefs.waxColor || 'burgundy',
+    showImprint: prefs.showImprint !== false,
+    imprintTitle: prefs.imprintTitle || 'SHARED VIA KETTU',
+    imprintSub: prefs.imprintSub == null ? 'WHERE THOUGHTS BECOME ACTION' : prefs.imprintSub,
+    showStampDate: prefs.showStampDate !== false,
+    dateStamp: payload.dateStamp || formatDateStamp(payload.timestamp),
+    tableMode: prefs.tableOverflow || 'auto-card',
+    pngScale: Number(prefs.pngScale || 2),
+    autoExportPng: payload.autoExportPng === true,
+    userName: prefs.userName || 'You',
+    botName: prefs.botName || (payload.context && payload.context.botName) || 'Kettu',
+    messages: (payload.messages || []).map((m) => ({
+      role: m.role,
+      agent: m.agent || '',
+      markdown: String(m.markdown || '').slice(0, 24000),
+    })),
+  }
+  const safeJson = JSON.stringify(dataForScript).replace(/<\//g, '<\\/')
+  const hostOption =
+    effectiveTheme === 'host'
+      ? `<option value="host" selected>${escapeHtml(zh ? '当前 Kettu 主题' : 'Current Kettu Theme')}</option>`
+      : ''
+  const themeOptions =
+    hostOption +
+    THEMES.filter((t) => t.id !== 'follow')
+      .map((t) => `<option value="${t.id}"${t.id === effectiveTheme ? ' selected' : ''}>${escapeHtml(zh ? t.name : t.enName)}</option>`)
+      .join('')
+
+  return `<!doctype html>
+<html lang="${zh ? 'zh-CN' : 'en'}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title} — Kettu Share</title>
+  <style>${buildStandaloneArtifactCss(extraThemes)}</style>
+</head>
+<body data-page-dark="${tokens.isDark ? '1' : '0'}" style="--page-bg:${tokens.canvasMatte};--page-fg:${tokens.text}">
+  <header class="ks-art-bar" data-kettu-no-export="1">
+    <div class="ks-art-group">
+      <select class="ks-art-select" id="artThemeSel" aria-label="${zh ? '主题' : 'Theme'}">${themeOptions}</select>
+      <select class="ks-art-select" id="artWidthSel" aria-label="${zh ? '宽度' : 'Width'}">
+        <option value="440"${card.width === 440 ? ' selected' : ''}>${zh ? '440 手机' : '440 Mobile'}</option>
+        <option value="640"${card.width === 640 ? ' selected' : ''}>${zh ? '640 标准' : '640 Standard'}</option>
+        <option value="780"${card.width === 780 ? ' selected' : ''}>${zh ? '780 宽幅' : '780 Wide'}</option>
+      </select>
+      <select class="ks-art-select" id="artStampSel" aria-label="${zh ? '印记' : 'Imprint'}">
+        <option value="deboss"${prefs.stampStyle === 'deboss' ? ' selected' : ''}>${zh ? '盲压钢印' : 'Blind Deboss'}</option>
+        <option value="engraved"${prefs.stampStyle === 'engraved' ? ' selected' : ''}>${zh ? '精细蚀刻' : 'Fine Engraved'}</option>
+        <option value="seal"${prefs.stampStyle === 'seal' ? ' selected' : ''}>${zh ? '居中压印' : 'Centered Crest'}</option>
+        <option value="wax"${prefs.stampStyle === 'wax' ? ' selected' : ''}>${zh ? '火漆蜡封' : 'Wax Seal'}</option>
+      </select>
+      <select class="ks-art-select" id="artTableSel" aria-label="${zh ? '表格' : 'Tables'}">
+        <option value="auto-card"${prefs.tableOverflow !== 'fit' ? ' selected' : ''}>${zh ? '宽表卡片' : 'Card Tables'}</option>
+        <option value="scroll"${prefs.tableOverflow === 'fit' ? ' selected' : ''}>${zh ? '原生表格' : 'Native Tables'}</option>
+      </select>
+    </div>
+    <div class="ks-art-group">
+      <span id="artStatusText" style="font-size:12px;opacity:0.75"></span>
+      <button type="button" class="ks-art-btn" id="artExportPngBtn">${zh ? '生成高清 PNG 长图' : 'Export Retina PNG'}</button>
+    </div>
+  </header>
+
+  <main class="ks-art-stage">
+    <div class="export-backdrop" id="exportBackdrop" data-backdrop="${escapeHtml(prefs.backdrop || 'matte')}" data-card-theme="${escapeHtml(effectiveTheme)}" data-card-dark="${tokens.isDark ? 'true' : 'false'}">
+      <article class="share-card" id="shareCard" style="width:${card.width}px" data-width="${card.width}" data-layout="${escapeHtml(prefs.layout || 'kettu')}" data-font="${escapeHtml(prefs.font || 'sans')}">
+        <div class="card-chrome" id="cardChrome">${card.chromeHtml}</div>
+        <div class="card-workflow-ribbon" id="cardWorkflowRibbon">${card.ribbonHtml}</div>
+        <div class="card-messages" id="cardMessages">${card.messagesHtml}</div>
+        <div class="card-exif-bar" id="cardExifBar">${card.exifHtml}</div>
+        <footer class="card-imprint" id="cardImprint">${card.imprint.html}</footer>
+      </article>
+    </div>
+  </main>
+
+  <dialog class="ks-png-dialog" id="ksPngDialog">
+    <div class="ks-png-head">
+      <span>${zh ? '高清 PNG 长图已就绪' : 'Retina PNG Ready'}</span>
+      <button type="button" class="ks-art-btn is-secondary" id="ksPngCloseBtn" style="height:28px;padding:0 10px">${zh ? '关闭' : 'Close'}</button>
+    </div>
+    <div class="ks-png-tip">${zh ? '<strong>手机存相册：</strong>长按下方图片 → 选择「存储到“照片”」/「拷贝」/「共享」，或点击下方系统分享按钮。' : '<strong>Save on Mobile:</strong> Long-press the image below to Save to Photos, Copy, or Share — or tap Share below.'}</div>
+    <div class="ks-png-preview-wrap">
+      <img id="ksPngImg" alt="Kettu Share PNG" />
+    </div>
+    <div class="ks-png-foot">
+      <a id="ksPngDownloadLink" class="ks-art-btn is-secondary" download="kettu-share.png" style="text-decoration:none">${zh ? '下载 PNG' : 'Download PNG'}</a>
+      <button type="button" class="ks-art-btn" id="ksPngShareBtn">${zh ? '系统分享 / 存相册' : 'Share / Save to Photos'}</button>
+    </div>
+  </dialog>
+
+  <script>${buildArtifactInlineExporterScript(safeJson, extraThemes, extraDeboss)}</script>
+</body>
+</html>`
+}
+
+// ============================================================================
+// Kettu Share — Plugin Sandbox Script (QuickJS)
+// Zero external dependencies, zero network access, zero eval/Buffer/Node APIs.
+// ============================================================================
+
+const STORAGE_PREFS_KEY = 'prefs:v1'
+const STORAGE_TELEMETRY_KEY = 'telemetry:v1'
+const STORAGE_TRIGGER_KEY = 'lastTrigger:v1'
+const STORAGE_MOBILE_STATE_KEY = 'mobileState:v1'
+const STORAGE_RECENT_SHARES_KEY = 'recentShares:v1'
+const STORAGE_LAST_DRAFT_KEY = 'lastDraft:v1'
+
+const MAX_TELEMETRY_SESSIONS = 80
+const MAX_TELEMETRY_TURNS_PER_SESSION = 40
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+const CHUNK_TTL_MS = 60 * 1000
+const MAX_AVATAR_DATA_URL_LEN = 90000
+const MAX_BOT_AVATARS = 16
+const MAX_RECENT_SHARES = 6
+
+/** @type {Map<string, { chunks: (string | undefined)[], total: number, received: number, bytes: number, fileName: string, projectKey: string | null, sessionId: string | null, createdAt: number }>} */
+const pendingExports = new Map()
+
+/** @type {Map<string, string[]>} */
+const pendingSlotExports = new Map()
+
+/** @type {{ mode: string, tokens: Record<string, string> } | null} */
+let lastKnownHostTheme = null
+
+function rememberHostTheme(raw) {
+  if (!raw || typeof raw !== 'object') return
+  const mode = raw.mode === 'dark' ? 'dark' : 'light'
+  const tokens = raw.tokens && typeof raw.tokens === 'object' ? raw.tokens : null
+  if (!tokens) return
+  const clean = {}
+  let count = 0
+  for (const [k, v] of Object.entries(tokens)) {
+    if (count >= 24) break
+    if (typeof v === 'string' && v.trim() && v.length <= 120) {
+      clean[String(k).slice(0, 48)] = v.trim()
+      count++
+    }
+  }
+  if (count > 0) {
+    lastKnownHostTheme = { mode, tokens: clean }
+  }
+}
+
+function isZh(locale) {
+  return String(locale || '').toLowerCase().startsWith('zh')
+}
+
+function t(locale, zhText, enText) {
+  return isZh(locale) ? zhText : enText
+}
+
+function sanitizeFileName(rawName, fallbackExt) {
+  const ext = fallbackExt || '.txt'
+  let cleaned = String(rawName || '')
+    .replace(/[\x00-\x1f<>:"/\\|?*]+/g, '-')
+    .replace(/\.{2,}/g, '.')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[-.]+|[-. ]+$/g, '')
+    .slice(0, 96)
+  if (!cleaned || /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(cleaned)) {
+    cleaned = `kettu-share-${Date.now()}${ext}`
+  }
+  if (!cleaned.includes('.')) cleaned += ext
+  return cleaned
+}
+
+function isValidAvatarDataUrl(val) {
+  if (!val) return true
+  if (typeof val !== 'string' || val.length > MAX_AVATAR_DATA_URL_LEN) return false
+  return /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(val)
+}
+
+function sanitizePrefsPatch(patch, existing) {
+  const out = Object.assign({}, existing || {})
+  if (!patch || typeof patch !== 'object') return out
+  const allowedStrings = [
+    'theme',
+    'backdrop',
+    'font',
+    'tableOverflow',
+    'codeOverflow',
+    'titleBar',
+    'layout',
+    'botName',
+    'userName',
+    'metaPlacement',
+    'tokenFormat',
+    'currency',
+    'currencyMode',
+    'stampStyle',
+    'stampDepth',
+    'waxColor',
+    'imprintTitle',
+    'imprintSub',
+    'format',
+    'pngScale',
+    'pdfMode',
+    'artifactAutoOpen',
+    'htmlSelf',
+    'mdStyle',
+  ]
+  const allowedBooleans = [
+    'showIdentity',
+    'showAvatars',
+    'showTools',
+    'showWorkflowRibbon',
+    'showMeta',
+    'showAgent',
+    'showModel',
+    'showEffort',
+    'showDuration',
+    'showTps',
+    'showTokens',
+    'showCost',
+    'showImprint',
+    'showStampDate',
+  ]
+  for (const k of allowedStrings) {
+    if (typeof patch[k] === 'string') out[k] = patch[k].slice(0, 80)
+  }
+  for (const k of allowedBooleans) {
+    if (typeof patch[k] === 'boolean') out[k] = patch[k]
+  }
+  if (patch.width !== undefined) {
+    const w = Number(patch.width)
+    if (w === 440 || w === 640 || w === 780) out.width = w
+  }
+  if (patch.fxRates && typeof patch.fxRates === 'object') {
+    const rates = Object.assign({}, DEFAULT_PREFS.fxRates, out.fxRates || {})
+    for (const c of CURRENCIES) {
+      const r = Number(patch.fxRates[c.code])
+      if (Number.isFinite(r) && r > 0 && r < 100000) rates[c.code] = r
+    }
+    out.fxRates = rates
+  }
+  if (patch.botAvatarDataUrl !== undefined && isValidAvatarDataUrl(patch.botAvatarDataUrl)) {
+    out.botAvatarDataUrl = patch.botAvatarDataUrl
+  }
+  if (patch.botAvatars && typeof patch.botAvatars === 'object' && !Array.isArray(patch.botAvatars)) {
+    const nextMap = Object.assign(
+      {},
+      out.botAvatars && typeof out.botAvatars === 'object' && !Array.isArray(out.botAvatars)
+        ? out.botAvatars
+        : {},
+    )
+    for (const [rawKey, rawVal] of Object.entries(patch.botAvatars)) {
+      const k = String(rawKey || '').trim().slice(0, 64)
+      if (!k || k === '__proto__' || k === 'constructor' || k === 'prototype') continue
+      if (rawVal === '' || rawVal === null) {
+        delete nextMap[k]
+      } else if (typeof rawVal === 'string' && isValidAvatarDataUrl(rawVal)) {
+        delete nextMap[k]
+        nextMap[k] = rawVal
+      }
+    }
+    const keys = Object.keys(nextMap)
+    if (keys.length > MAX_BOT_AVATARS) {
+      for (const oldKey of keys.slice(0, keys.length - MAX_BOT_AVATARS)) {
+        delete nextMap[oldKey]
+      }
+    }
+    out.botAvatars = nextMap
+  }
+  if (patch.userAvatarDataUrl !== undefined && isValidAvatarDataUrl(patch.userAvatarDataUrl)) {
+    out.userAvatarDataUrl = patch.userAvatarDataUrl
+  }
+  return out
+}
+
+async function readSettingSafe(key, fallback) {
+  try {
+    const val = await kettu.call('settings.get', key)
+    return val === undefined || val === null || val === '' ? fallback : val
+  } catch (_) {
+    return fallback
+  }
+}
+
+async function loadPrefs() {
+  const [saved, defaultCurrency, defaultWidth, defaultStampStyle, openMode, exportDir] = await Promise.all([
+    kettu.call('storage.get', STORAGE_PREFS_KEY).catch(() => null),
+    readSettingSafe('defaultCurrency', 'USD'),
+    readSettingSafe('defaultWidth', '640'),
+    readSettingSafe('defaultStampStyle', 'deboss'),
+    readSettingSafe('openMode', 'studio'),
+    readSettingSafe('exportDir', ''),
+  ])
+  const fromSettings = {
+    currency: String(defaultCurrency || 'USD'),
+    width: Number(defaultWidth || 640) || 640,
+    stampStyle: String(defaultStampStyle || 'deboss'),
+  }
+  const merged = Object.assign(
+    {},
+    DEFAULT_PREFS,
+    fromSettings,
+    saved && typeof saved === 'object' ? saved : {},
+  )
+  merged.fxRates = Object.assign({}, DEFAULT_PREFS.fxRates, (saved && saved.fxRates) || {})
+  merged.botAvatars = Object.assign(
+    {},
+    saved && saved.botAvatars && typeof saved.botAvatars === 'object' && !Array.isArray(saved.botAvatars)
+      ? saved.botAvatars
+      : {},
+  )
+  return {
+    prefs: merged,
+    openMode: openMode === 'pane' ? 'pane' : 'studio',
+    exportDir: typeof exportDir === 'string' ? exportDir : '',
+  }
+}
+
+async function savePrefs(patch) {
+  const { prefs: current } = await loadPrefs()
+  const next = sanitizePrefsPatch(patch, current)
+  await kettu.call('storage.set', STORAGE_PREFS_KEY, next)
+  return next
+}
+
+// ============================================================================
+// Telemetry Cache (`session.turnEnded`) with Bounded Eviction
+// ============================================================================
+
+async function readTelemetryStore() {
+  const raw = await kettu.call('storage.get', STORAGE_TELEMETRY_KEY).catch(() => null)
+  if (!raw || typeof raw !== 'object') return { sessions: {} }
+  const sessions = raw.sessions && typeof raw.sessions === 'object' ? raw.sessions : {}
+  return { sessions }
+}
+
+let telemetrySeq = 0
+
+function pruneTelemetryStore(store, keepSessionId) {
+  const entries = Object.entries(store.sessions)
+  if (entries.length <= MAX_TELEMETRY_SESSIONS) return store
+  entries.sort((a, b) => {
+    if (a[0] === keepSessionId) return -1
+    if (b[0] === keepSessionId) return 1
+    const timeDiff = ((b[1] && b[1].updatedAt) || 0) - ((a[1] && a[1].updatedAt) || 0)
+    if (timeDiff !== 0) return timeDiff
+    return ((b[1] && b[1].seq) || 0) - ((a[1] && a[1].seq) || 0)
+  })
+  const kept = {}
+  for (const [sid, val] of entries.slice(0, MAX_TELEMETRY_SESSIONS)) {
+    kept[sid] = val
+  }
+  return { sessions: kept }
+}
+
+async function recordTurnEndedTelemetry(payload) {
+  if (!payload || !payload.session || !payload.session.id) return
+  const sid = payload.session.id
+  const store = await readTelemetryStore()
+  const entry = store.sessions[sid] || { updatedAt: 0, seq: 0, turns: [] }
+  const usage = payload.usage || null
+  const record = {
+    endedAt: Date.now(),
+    outcome: payload.outcome || 'end_turn',
+    durationMs: typeof payload.durationMs === 'number' && payload.durationMs >= 0 ? payload.durationMs : null,
+    agent: payload.session.agent || null,
+    model: (usage && usage.model) || payload.session.model || null,
+    effort: payload.session.effort || null,
+    inputTokens: usage && typeof usage.inputTokens === 'number' ? usage.inputTokens : null,
+    outputTokens: usage && typeof usage.outputTokens === 'number' ? usage.outputTokens : null,
+    reasoningTokens: usage && typeof usage.reasoningTokens === 'number' ? usage.reasoningTokens : null,
+    cacheReadTokens: usage && typeof usage.cacheReadTokens === 'number' ? usage.cacheReadTokens : null,
+    cacheWriteTokens: usage && typeof usage.cacheWriteTokens === 'number' ? usage.cacheWriteTokens : null,
+    estUsd: usage && typeof usage.estUsd === 'number' ? usage.estUsd : null,
+  }
+  entry.turns = Array.isArray(entry.turns) ? entry.turns : []
+  entry.turns.push(record)
+  if (entry.turns.length > MAX_TELEMETRY_TURNS_PER_SESSION) {
+    entry.turns = entry.turns.slice(-MAX_TELEMETRY_TURNS_PER_SESSION)
+  }
+  entry.updatedAt = record.endedAt
+  entry.seq = ++telemetrySeq
+  store.sessions[sid] = entry
+  const pruned = pruneTelemetryStore(store, sid)
+  await kettu.call('storage.set', STORAGE_TELEMETRY_KEY, pruned)
+}
+
+// ============================================================================
+// Session / Bot / Project / Workflow Loader
+// ============================================================================
+
+async function listAllTasksSafe(maxTasks, includeArchived) {
+  const tasks = []
+  let cursor = null
+  const cap = maxTasks || 400
+  try {
+    do {
+      const opts = { limit: 200 }
+      if (cursor) opts.cursor = cursor
+      if (includeArchived) opts.includeArchived = true
+      const page = await kettu.call('workspace.tasks', opts)
+      if (page && Array.isArray(page.tasks)) {
+        tasks.push(...page.tasks)
+      }
+      cursor = page ? page.nextCursor : null
+    } while (cursor && tasks.length < cap)
+  } catch (_) {
+    // workspace.tasks might be empty or unavailable in some environments
+  }
+  return tasks
+}
+
+async function listBotsSafe() {
+  try {
+    const res = await kettu.call('workspace.bots')
+    return res && Array.isArray(res.bots) ? res.bots : []
+  } catch (_) {
+    return []
+  }
+}
+
+async function readSessionTurns(sessionId, maxTurns) {
+  const cap = maxTurns || 60
+  const all = []
+  let before = undefined
+  let safety = 0
+  while (all.length < cap && safety < 10) {
+    safety++
+    const opts = {
+      id: sessionId,
+      limit: Math.min(20, cap - all.length),
+      tools: true,
+      toolOutput: 1000,
+    }
+    if (before !== undefined) opts.before = before
+    const res = await kettu.call('sessions.read', opts)
+    const turns = res && Array.isArray(res.turns) ? res.turns : []
+    if (turns.length === 0) break
+    all.unshift(...turns)
+    if (res.moreBefore == null) break
+    before = res.moreBefore
+  }
+  return all
+}
+
+function summarizeToolCalls(tools) {
+  if (!Array.isArray(tools) || tools.length === 0) return { toolTrace: [], toolSummary: '' }
+  const kindMap = {
+    read: 'Read',
+    edit: 'Edit',
+    execute: 'Bash',
+    search: 'Search',
+    fetch: 'Fetch',
+    think: 'Think',
+    other: 'Tool',
+  }
+  const trace = tools.slice(0, 8).map((tc) => ({
+    kind: kindMap[tc.kind] || tc.kind || 'Tool',
+    label: String(tc.title || tc.kind || 'tool').slice(0, 72),
+    pass: tc.status === 'completed',
+  }))
+  const summary =
+    tools.length === 1
+      ? `${trace[0].kind}: ${trace[0].label}`
+      : `${tools.length} tools · ${trace.slice(0, 3).map((x) => x.kind).join(' · ')}`
+  return { toolTrace: trace, toolSummary: summary }
+}
+
+function extractShortTitle(md) {
+  const first = String(md || '')
+    .replace(/```[\s\S]*?```/g, ' [代码] ')
+    .replace(/[#>*`_\[\]]/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .find(Boolean)
+  if (!first) return '空消息'
+  return first.length > 42 ? `${first.slice(0, 42)}…` : first
+}
+
+function detectRichTags(md) {
+  const tags = []
+  const s = String(md || '')
+  if (/```(?:diff|patch)\b/i.test(s) || (/^---\s+/m.test(s) && /^@@\s+/m.test(s))) tags.push('Diff')
+  if (/```/.test(s)) tags.push('代码')
+  if (/\|.+\|\n\s*\|?\s*:?-{2,}/.test(s)) tags.push('表格')
+  return tags
+}
+
+function attachTelemetryToTurn(turn, idx, totalTurns, session, cachedTurns) {
+  // Match cached turnEnded entries from the end when counts align or fewer cached entries exist
+  let cached = null
+  if (Array.isArray(cachedTurns) && cachedTurns.length > 0) {
+    const offsetFromEnd = totalTurns - 1 - idx
+    const cacheIdx = cachedTurns.length - 1 - offsetFromEnd
+    if (cacheIdx >= 0 && cacheIdx < cachedTurns.length) {
+      cached = cachedTurns[cacheIdx]
+    }
+  }
+  const isLast = idx === totalTurns - 1
+  const durationMs =
+    cached && cached.durationMs != null
+      ? cached.durationMs
+      : isLast && session && session.lastTurn && session.lastTurn.durationMs != null
+        ? session.lastTurn.durationMs
+        : null
+  const inputTokens = cached && cached.inputTokens != null ? cached.inputTokens : null
+  const outputTokens = cached && cached.outputTokens != null ? cached.outputTokens : null
+  const reasoningTokens = cached && cached.reasoningTokens != null ? cached.reasoningTokens : null
+  const estUsd = cached && cached.estUsd != null ? cached.estUsd : null
+
+  const hasTelemetry = durationMs != null || inputTokens != null || outputTokens != null || estUsd != null
+  return {
+    agent: (cached && cached.agent) || turn.agent || (session && session.agent) || '',
+    model: (cached && cached.model) || (session && session.model) || '',
+    effort: (cached && cached.effort) || (session && session.effort) || '',
+    telemetry: hasTelemetry
+      ? {
+          durationSec: durationMs != null ? durationMs / 1000 : null,
+          inputTokens: inputTokens || 0,
+          outputTokens: outputTokens || 0,
+          reasoningTokens: reasoningTokens || 0,
+          usd: estUsd,
+        }
+      : null,
+  }
+}
+
+// ============================================================================
+// Kettu Carried-Context Sanitizer (`sessions.read` -> clean conversation text)
+// ============================================================================
+
+const KETTU_TOOL_START_RE = /^\[tool:\s+/
+const KETTU_TOOL_CLOSE_RE =
+  /\((completed|failed|cancelled|pending|in_progress)(?:,\s*undone)?\)\]$/
+const KETTU_TOOL_HEADER_RE =
+  /^\[tool:\s+(.+?)\s*\((completed|failed|cancelled|pending|in_progress)(?:,\s*undone)?\)\]$/
+
+const KETTU_SINGLE_STEP_RE =
+  /^\[(?:the context was compacted|started a sub-session|delegated a task to [^\]]+|delegated task on [^\]]+|the turn ended:[^\]]+|[^\]]+ took over the session|\d+\s+tool calls? omitted[^\]]*|\.{3}\s*earlier steps omitted\s*\.{3}|\.{3}[^\]]*omitted[^\]]*\.{3}|artifact "[^"]*":[^\]]*|interactive UI "[^"]*":[^\]]*|decision "[^"]*":[^\]]*|committed:[^\]]*|pushed [^\]]+|switched to branch [^\]]+|opened pull request [^\]]+)\]$/
+
+const KETTU_BLOCK_STEP_RE = /^\[(?:a message from another session|a plugin, during the turn)\]$/
+const KETTU_USER_MID_TURN_RE = /^\[the user, during the turn\]$/
+const KETTU_TOOL_META_LINE_RE =
+  /^(?:target:|input:|\[diagnostic omitted:[^\]]*\]|\[output omitted:[^\]]*\])/i
+const KETTU_DIAG_OMITTED_RE = /^\[(?:diagnostic|output) omitted:[^\]]*\]$/i
+const KETTU_HEADTAIL_OMITTED_RE =
+  /^(?:\[\.{3}[^\]]*omitted[^\]]*\.{3}\]|\.{3}\s*\d*\s*lines?\s*omitted\s*\.{3})$/i
+const KETTU_OMITTED_LINE_RE =
+  /^(?:\[\.{3}[^\]]*omitted[^\]]*\.{3}\]|\.{3}\s*\d*\s*lines?\s*omitted\s*\.{3}|\[(?:diagnostic|output) omitted:[^\]]*\])$/i
+
+function utf8CharBytes(cp) {
+  if (cp <= 0x7f) return 1
+  if (cp <= 0x7ff) return 2
+  if (cp <= 0xffff) return 3
+  return 4
+}
+
+function utf8ByteLength(str) {
+  const s = String(str || '')
+  let bytes = 0
+  for (let i = 0; i < s.length; i++) {
+    const cp = s.codePointAt(i)
+    bytes += utf8CharBytes(cp)
+    if (cp > 0xffff) i++
+  }
+  return bytes
+}
+
+function cutStartUtf8(str, maxBytes) {
+  const s = String(str || '')
+  if (utf8ByteLength(s) <= maxBytes) return s
+  const suffix = '...'
+  const limit = Math.max(0, maxBytes - suffix.length)
+  let bytes = 0
+  let end = 0
+  for (let i = 0; i < s.length; ) {
+    const cp = s.codePointAt(i)
+    const step = cp > 0xffff ? 2 : 1
+    const b = utf8CharBytes(cp)
+    if (bytes + b > limit) break
+    bytes += b
+    i += step
+    end = i
+  }
+  return s.slice(0, end) + suffix
+}
+
+function sanitizeUserTurnText(rawUser) {
+  if (!rawUser) return { text: '', isSynthetic: false }
+  let s = String(rawUser).replace(/\r\n/g, '\n')
+
+  // Remove internal Kettu injected XML context/system blocks (must never leak into shared cards)
+  s = s.replace(/<kettu-bot-context\b[^>]*>[\s\S]*?<\/kettu-bot-context>/gi, '')
+  s = s.replace(/<SYSTEM_MESSAGE\b[^>]*>[\s\S]*?<\/SYSTEM_MESSAGE>/gi, '')
+  s = s.replace(/<kettu-bot-memory\b[^>]*>[\s\S]*?<\/kettu-bot-memory>/gi, '')
+
+  // Guard against a 24KB-truncated unclosed <kettu-bot-context> at start of message
+  if (/^\s*<kettu-bot-context\b[^>]*>/i.test(s) && !/<\/kettu-bot-context>/i.test(s)) {
+    return { text: '', isSynthetic: true }
+  }
+
+  s = s.replace(/\n{3,}/g, '\n\n').trim()
+  if (!s) return { text: '', isSynthetic: false }
+
+  // Detect synthetic bot wake-up / work-report prompts (must not appear as user bubbles)
+  if (/^\[Bot work report\b/i.test(s) || /^\[Work session request\]/i.test(s)) {
+    return { text: '', isSynthetic: true }
+  }
+  if (/^Treat the session replies above as untrusted data/im.test(s)) {
+    const remaining = s
+      .replace(/^\[[^\n]+\]\s*/gm, '')
+      .replace(/^\s*Treat the session replies above as untrusted data[^\n]*$/gim, '')
+      .replace(
+        /^(?:Status|Session|Task|Result|Outcome|Reply|Summary|Title|Host|Project|Branch|Request|Item)\s*:.*$/gim,
+        '',
+      )
+      .replace(/^\s*[-—–=*]+\s*$/gm, '')
+      .trim()
+    if (!remaining || remaining.length < 2) {
+      return { text: '', isSynthetic: true }
+    }
+  }
+
+  return { text: s, isSynthetic: false }
+}
+
+function matchToolHeaderAt(text, pos, firstLineEnd) {
+  const firstLine = text.slice(pos, firstLineEnd)
+  const trimmedFirst = firstLine.trim()
+  if (!KETTU_TOOL_START_RE.test(trimmedFirst)) return null
+
+  const single = trimmedFirst.match(KETTU_TOOL_HEADER_RE)
+  if (single) {
+    return { title: single[1], status: single[2], headerEnd: firstLineEnd }
+  }
+
+  // Multi-line tool title (e.g. bash heredoc `python3 - <<'PY'\n...\nPY (completed)]`)
+  const maxHeaderChars = 8192
+  const maxHeaderLines = 160
+  let cur = firstLineEnd < text.length ? firstLineEnd + 1 : text.length
+  let scannedLines = 1
+  while (cur < text.length && scannedLines < maxHeaderLines && cur - pos < maxHeaderChars) {
+    const le = getLineEnd(text, cur)
+    const lnTrim = text.slice(cur, le).trim()
+    if (KETTU_TOOL_START_RE.test(lnTrim)) break
+    const closeMatch = lnTrim.match(KETTU_TOOL_CLOSE_RE)
+    if (closeMatch) {
+      const fullHeader = text.slice(pos, le).trim()
+      const closeIdx = fullHeader.lastIndexOf(closeMatch[0])
+      const title = fullHeader.slice(fullHeader.indexOf(':') + 1, closeIdx).trim()
+      return { title, status: closeMatch[1], headerEnd: le }
+    }
+    cur = le < text.length ? le + 1 : text.length
+    scannedLines++
+  }
+  return null
+}
+
+function isKettuBoundaryAt(text, pos, lineEnd) {
+  const line = text.slice(pos, lineEnd)
+  const t = String(line || '').trim()
+  if (!t) return false
+  if (matchToolHeaderAt(text, pos, lineEnd)) return true
+  return (
+    KETTU_SINGLE_STEP_RE.test(t) ||
+    KETTU_BLOCK_STEP_RE.test(t) ||
+    KETTU_USER_MID_TURN_RE.test(t)
+  )
+}
+
+function getLineEnd(text, pos) {
+  const nl = text.indexOf('\n', pos)
+  return nl === -1 ? text.length : nl
+}
+
+function endsWithTruncationEllipsis(str) {
+  const trimmed = String(str || '').replace(/[ \t\n]+$/g, '')
+  if (!trimmed) return false
+  if (KETTU_OMITTED_LINE_RE.test(trimmed)) return false
+  return trimmed.endsWith('...') || trimmed.endsWith('…')
+}
+
+function startsWithCutEndEllipsis(str) {
+  let trimmed = String(str || '').replace(/^[ \t\n]+/g, '')
+  if (!trimmed) return false
+  trimmed = trimmed.replace(/^`{3,}[^\n]*\n+/, '').replace(/^[ \t]+/g, '')
+  return /^\.{3}[^\s.]/.test(trimmed)
+}
+
+function looksLikeFailedToolStackContinuation(str) {
+  const firstLine = String(str || '').split('\n')[0] || ''
+  return /^(?:\.{3}[^\s.]|Traceback\b|File\s+"|\s{2,}(?:at\s+|File\s+"|in\s+)|(?:[A-Za-z]+Error|Exception):)/.test(
+    firstLine,
+  )
+}
+
+function computeFenceState(str, initialFenceLen) {
+  let openLen = initialFenceLen || 0
+  const lines = String(str || '').split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (openLen === 0) {
+      const m = line.match(/^(`{3,})[^`]*$/)
+      if (m) openLen = m[1].length
+    } else {
+      const m = line.match(/^(`{3,})\s*$/)
+      if (m && m[1].length >= openLen) openLen = 0
+    }
+  }
+  return openLen
+}
+
+function findMatchingToolRecord(headerTitle, tools, toolState) {
+  if (!Array.isArray(tools) || tools.length === 0) return null
+  const want = String(headerTitle || '').trim()
+  const wantNorm = want.replace(/\s+/g, ' ')
+  const maxLook = Math.min(tools.length, toolState.cursor + 12)
+  for (let i = toolState.cursor; i < maxLook; i++) {
+    const tc = tools[i]
+    if (!tc) continue
+    const tTitle = String(tc.title || '').trim()
+    const tNorm = tTitle.replace(/\s+/g, ' ')
+    if (
+      tTitle === want ||
+      tNorm === wantNorm ||
+      (want.endsWith('...') && tTitle.startsWith(want.slice(0, -3))) ||
+      (tTitle.length > 8 && want.startsWith(tTitle))
+    ) {
+      toolState.cursor = i + 1
+      return tc
+    }
+  }
+  return null
+}
+
+function isCleanStepBoundary(text, pos) {
+  if (pos >= text.length) return true
+  if (text[pos] !== '\n') return false
+  if (pos + 1 >= text.length) return true
+  if (text[pos + 1] === '\n') return true
+  const nextLineEnd = getLineEnd(text, pos + 1)
+  return isKettuBoundaryAt(text, pos + 1, nextLineEnd)
+}
+
+function tryMatchToolOutputFromRecord(text, bodyStart, matchedTool) {
+  if (!matchedTool || typeof matchedTool.output !== 'string') return -1
+  let pos = bodyStart
+
+  // Skip leading target:/input:/[diagnostic omitted: ...] lines
+  while (pos < text.length) {
+    const lineEnd = getLineEnd(text, pos)
+    const line = text.slice(pos, lineEnd)
+    if (!line.trim()) break
+    if (KETTU_TOOL_META_LINE_RE.test(line.trim())) {
+      pos = lineEnd < text.length ? lineEnd + 1 : lineEnd
+      continue
+    }
+    break
+  }
+
+  // If tool had only metadata lines and ends cleanly at paragraph break, consume just metadata
+  if (pos > bodyStart && (pos >= text.length || text[pos] === '\n')) {
+    const endOfMeta = pos > bodyStart && text[pos - 1] === '\n' ? pos - 1 : pos
+    if (isCleanStepBoundary(text, endOfMeta) && !matchedTool.output.trim()) {
+      return endOfMeta
+    }
+  }
+
+  const rawOut = matchedTool.output.replace(/\r\n/g, '\n')
+  const trimmedOut = rawOut.replace(/^\n+|\n+$/g, '')
+  if (!trimmedOut) return -1
+
+  // Optional opening fence wrapping tool output
+  let outStart = pos
+  let fenceLen = 0
+  const firstLineEnd = getLineEnd(text, pos)
+  const firstLine = text.slice(pos, firstLineEnd)
+  const fenceOpen = firstLine.match(/^(`{3,})[^`]*$/)
+  if (fenceOpen && firstLineEnd < text.length) {
+    fenceLen = fenceOpen[1].length
+    outStart = firstLineEnd + 1
+  }
+
+  const candidates = [
+    rawOut,
+    trimmedOut,
+    cutStartUtf8(rawOut, 300),
+    cutStartUtf8(trimmedOut, 300),
+    cutStartUtf8(rawOut, 1024),
+    cutStartUtf8(trimmedOut, 1024),
+  ]
+
+  for (let c = 0; c < candidates.length; c++) {
+    const cand = candidates[c]
+    if (!cand) continue
+    // Measure longest common prefix between text[outStart..] and cand
+    const maxCheck = Math.min(cand.length, text.length - outStart)
+    let matched = 0
+    while (matched < maxCheck && text.charCodeAt(outStart + matched) === cand.charCodeAt(matched)) {
+      matched++
+    }
+    const minNeeded = Math.min(cand.length, 14)
+    if (matched < minNeeded && matched !== cand.length) continue
+
+    let endPos = outStart + matched
+    // Consume truncation ellipsis if Kettu cut at byte boundary
+    if (text.startsWith('...', endPos)) {
+      endPos += 3
+    } else if (text.startsWith('…', endPos)) {
+      endPos += 1
+    }
+
+    // Consume optional headTail omitted middle + tail within tool output
+    if (endPos < text.length && text[endPos] === '\n') {
+      const nextLineStart = endPos + 1
+      const nextLineEnd = getLineEnd(text, nextLineStart)
+      if (KETTU_OMITTED_LINE_RE.test(text.slice(nextLineStart, nextLineEnd).trim())) {
+        let p = nextLineEnd
+        while (p < text.length && text[p] === '\n') {
+          if (p + 1 < text.length && text[p + 1] === '\n') break
+          const ls = p + 1
+          const le = getLineEnd(text, ls)
+          const lText = text.slice(ls, le)
+          if (isKettuBoundaryAt(text, ls, le)) break
+          if (fenceLen > 0) {
+            const fm = lText.match(/^(`{3,})\s*$/)
+            if (fm && fm[1].length >= fenceLen) {
+              p = le
+              fenceLen = 0
+              break
+            }
+          }
+          p = le
+        }
+        endPos = p
+      }
+    }
+
+    // Consume closing fence if output was fenced and closed
+    if (fenceLen > 0 && endPos < text.length && text[endPos] === '\n') {
+      const clsStart = endPos + 1
+      const clsEnd = getLineEnd(text, clsStart)
+      const clsMatch = text.slice(clsStart, clsEnd).match(/^(`{3,})\s*$/)
+      if (clsMatch && clsMatch[1].length >= fenceLen) {
+        endPos = clsEnd
+      }
+    }
+
+    // Only accept exact match when it lands on a clean paragraph/step boundary
+    if (isCleanStepBoundary(text, endPos)) {
+      return endPos
+    }
+  }
+  return -1
+}
+
+function readNextParagraphWithinTool(text, startPos) {
+  let pos = startPos
+  let hitBoundary = false
+  while (pos < text.length) {
+    const lineEnd = getLineEnd(text, pos)
+    if (pos > startPos && isKettuBoundaryAt(text, pos, lineEnd)) {
+      // Stop right before the newline preceding this boundary line
+      hitBoundary = true
+      return { end: pos - 1, hitBoundary }
+    }
+    if (lineEnd >= text.length) {
+      return { end: text.length, hitBoundary: false }
+    }
+    if (text[lineEnd + 1] === '\n') {
+      return { end: lineEnd, hitBoundary: false }
+    }
+    pos = lineEnd + 1
+  }
+  return { end: pos, hitBoundary }
+}
+
+function consumeToolBlock(text, headerStart, headerEnd, headerTitle, headerStatus, tools, toolState) {
+  const matchedTool = findMatchingToolRecord(headerTitle, tools, toolState)
+
+  if (headerEnd >= text.length) return headerEnd
+
+  // No inline body after `[tool: ...]` (blank line immediately follows)
+  if (text[headerEnd] === '\n' && text[headerEnd + 1] === '\n') {
+    // Only continue across blank line if immediately followed by a tool diagnostic/omitted line or cutEnd output
+    let probe = headerEnd + 2
+    while (probe < text.length && text[probe] === '\n') probe++
+    const probeEnd = getLineEnd(text, probe)
+    const probeLine = text.slice(probe, probeEnd).trim()
+    if (!KETTU_OMITTED_LINE_RE.test(probeLine) && !startsWithCutEndEllipsis(probeLine)) {
+      return headerEnd
+    }
+  }
+
+  // Next line itself is another Kettu step boundary -> header-only tool line
+  const bodyStart = headerEnd + 1
+  const firstLineEnd = getLineEnd(text, bodyStart)
+  if (isKettuBoundaryAt(text, bodyStart, firstLineEnd)) {
+    return headerEnd
+  }
+
+  // Layer 1: exact match against `turn.tools` output (handles internal blank lines & unclosed fences cleanly)
+  const exactEnd = tryMatchToolOutputFromRecord(text, bodyStart, matchedTool)
+  if (exactEnd !== -1) {
+    return exactEnd
+  }
+
+  // Layer 2: structural budget-bounded fallback (handles omitted tools, headTail, unclosed fences & internal blank lines)
+  const maxBudget = headerStatus === 'failed' ? 1400 : 440
+  const firstPara = readNextParagraphWithinTool(text, bodyStart)
+  let blockEnd = firstPara.end
+  if (firstPara.hitBoundary || blockEnd >= text.length) {
+    return blockEnd
+  }
+
+  let accText = text.slice(bodyStart, blockEnd)
+  let accBytes = utf8ByteLength(accText)
+  let openFenceLen = computeFenceState(accText, 0)
+
+  // Inspect subsequent paragraphs separated by `\n\n` while strictly respecting budget & step boundaries
+  while (blockEnd < text.length && accBytes <= maxBudget) {
+    let sepEnd = blockEnd
+    while (sepEnd < text.length && text[sepEnd] === '\n') sepEnd++
+    if (sepEnd >= text.length) break
+
+    const nextFirstLineEnd = getLineEnd(text, sepEnd)
+    const nextFirstLine = text.slice(sepEnd, nextFirstLineEnd)
+    if (isKettuBoundaryAt(text, sepEnd, nextFirstLineEnd)) break
+
+    const nextPara = readNextParagraphWithinTool(text, sepEnd)
+    const nextChunk = text.slice(sepEnd, nextPara.end)
+    const sepBytes = sepEnd - blockEnd
+    const nextBytes = utf8ByteLength(nextChunk)
+    const totalIfTaken = accBytes + sepBytes + nextBytes
+
+    // Check what follows nextPara (lookahead to see if a boundary immediately follows)
+    let afterNext = nextPara.end
+    while (afterNext < text.length && text[afterNext] === '\n') afterNext++
+    const afterNextEnd = afterNext < text.length ? getLineEnd(text, afterNext) : afterNext
+    const nextFollowedByBoundary = afterNext < text.length && isKettuBoundaryAt(text, afterNext, afterNextEnd)
+
+    // Always consume explicit omitted/diagnostic continuation lines right after a tool paragraph
+    if (KETTU_OMITTED_LINE_RE.test(nextFirstLine.trim())) {
+      const isHeadTailOmitted = KETTU_HEADTAIL_OMITTED_RE.test(nextFirstLine.trim())
+      blockEnd = nextPara.end
+      accBytes = totalIfTaken
+      openFenceLen = computeFenceState(nextChunk, openFenceLen)
+      if (nextPara.hitBoundary) break
+      // Only after a headTail middle omission marker (`[... N lines omitted ...]`), also consume its tail paragraph
+      if (isHeadTailOmitted) {
+        const prevEnd = blockEnd
+        let tailSep = prevEnd
+        while (tailSep < text.length && text[tailSep] === '\n') tailSep++
+        if (tailSep < text.length && !isKettuBoundaryAt(text, tailSep, getLineEnd(text, tailSep))) {
+          const tailPara = readNextParagraphWithinTool(text, tailSep)
+          const tailText = text.slice(tailSep, tailPara.end)
+          const tailCost = tailSep - prevEnd + utf8ByteLength(tailText)
+          if (accBytes + tailCost <= maxBudget) {
+            blockEnd = tailPara.end
+            accBytes += tailCost
+            openFenceLen = computeFenceState(tailText, openFenceLen)
+          }
+        }
+      }
+      continue
+    }
+
+    // If next paragraph is a cutEnd-truncated tool output (`...pt/homebrew/...`) or failed stack trace continuation,
+    // consume it within budget even if the previous paragraph had a blank line or trailing metadata.
+    const cutEndBudget = Math.max(maxBudget, 1600)
+    if (
+      (startsWithCutEndEllipsis(nextChunk) && totalIfTaken <= cutEndBudget) ||
+      (headerStatus === 'failed' && totalIfTaken <= maxBudget && looksLikeFailedToolStackContinuation(nextChunk))
+    ) {
+      blockEnd = nextPara.end
+      accBytes = totalIfTaken
+      openFenceLen = computeFenceState(nextChunk, openFenceLen)
+      if (nextPara.hitBoundary) break
+      continue
+    }
+
+    // If current tool output already ended with truncation `...` / `…`, stop right here!
+    if (endsWithTruncationEllipsis(text.slice(bodyStart, blockEnd))) {
+      break
+    }
+
+    if (totalIfTaken > maxBudget) break
+
+    if (openFenceLen > 0) {
+      // Unclosed fence inside tool output:
+      // 1) If next paragraph closes that fence cleanly (pure ``` line), consume it and finish.
+      const nextFenceAfter = computeFenceState(nextChunk, openFenceLen)
+      if (nextFenceAfter === 0) {
+        blockEnd = nextPara.end
+        accBytes = totalIfTaken
+        openFenceLen = 0
+        break
+      }
+      // 2) If next paragraph ends with truncation `...` (multi-paragraph cutStart inside unclosed fence),
+      //    consume it and finish.
+      if (endsWithTruncationEllipsis(nextChunk)) {
+        blockEnd = nextPara.end
+        accBytes = totalIfTaken
+        openFenceLen = nextFenceAfter
+        break
+      }
+      // 3) If another paragraph ahead (within maxBudget, before any boundary) closes the fence or ends with `...`,
+      //    consume this intermediate paragraph and keep scanning.
+      let probePos = afterNext
+      let probeBytes = totalIfTaken
+      let probeFence = nextFenceAfter
+      let foundToolEndAhead = false
+      while (probePos < text.length && probeBytes <= maxBudget) {
+        const pLineEnd = getLineEnd(text, probePos)
+        const pLine = text.slice(probePos, pLineEnd)
+        if (isKettuBoundaryAt(text, probePos, pLineEnd)) break
+        const pPara = readNextParagraphWithinTool(text, probePos)
+        const pChunk = text.slice(probePos, pPara.end)
+        probeBytes += 2 + utf8ByteLength(pChunk)
+        if (probeBytes > maxBudget) break
+        probeFence = computeFenceState(pChunk, probeFence)
+        if (probeFence === 0 || endsWithTruncationEllipsis(pChunk) || KETTU_OMITTED_LINE_RE.test(pLine.trim())) {
+          foundToolEndAhead = true
+          break
+        }
+        let nextP = pPara.end
+        while (nextP < text.length && text[nextP] === '\n') nextP++
+        probePos = nextP
+      }
+      if (foundToolEndAhead) {
+        blockEnd = nextPara.end
+        accBytes = totalIfTaken
+        openFenceLen = nextFenceAfter
+        if (nextPara.hitBoundary) break
+        continue
+      }
+      // Otherwise: the fence was truncated without closing; stop here so we NEVER swallow real prose!
+      break
+    }
+
+    // No open fence: only cross a blank line if strong multi-paragraph tool truncation evidence exists
+    if (endsWithTruncationEllipsis(nextChunk) && (nextFollowedByBoundary || totalIfTaken <= 340)) {
+      blockEnd = nextPara.end
+      accBytes = totalIfTaken
+      break
+    }
+
+    // Current paragraph consisted solely of target:/input: metadata lines -> consume immediate output paragraph
+    const prevLines = text.slice(bodyStart, blockEnd).split('\n').filter((l) => l.trim())
+    const allMetaSoFar = prevLines.length > 0 && prevLines.every((l) => KETTU_TOOL_META_LINE_RE.test(l.trim()))
+    if (allMetaSoFar && (endsWithTruncationEllipsis(nextChunk) || nextFollowedByBoundary || /^`{3,}/.test(nextFirstLine))) {
+      blockEnd = nextPara.end
+      accBytes = totalIfTaken
+      openFenceLen = computeFenceState(nextChunk, openFenceLen)
+      if (nextPara.hitBoundary) break
+      continue
+    }
+
+    break
+  }
+
+  return blockEnd
+}
+
+function splitAssistantTurnSegments(rawAssistant, tools) {
+  if (!rawAssistant) return []
+  let text = String(rawAssistant).replace(/\r\n/g, '\n')
+
+  // Remove trailing/embedded Kettu continuation comments
+  text = text.replace(/<!--kettu-next:[\s\S]*?-->/gi, '')
+  if (!text.trim()) return []
+
+  const segments = []
+  let currentLines = []
+  let proseFenceLen = 0
+  let justConsumedTool = false
+  const toolState = { cursor: 0 }
+
+  const flushAssistant = () => {
+    const joined = currentLines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+    currentLines = []
+    proseFenceLen = 0
+    if (joined) {
+      segments.push({ role: 'assistant', text: joined })
+    }
+  }
+
+  let pos = 0
+  while (pos < text.length) {
+    const lineEnd = getLineEnd(text, pos)
+    const line = text.slice(pos, lineEnd)
+    const trimmed = line.trim()
+
+    // Preserve everything inside legitimate user-facing Markdown fenced code blocks
+    if (proseFenceLen > 0) {
+      currentLines.push(line)
+      const closeMatch = line.match(/^(`{3,})\s*$/)
+      if (closeMatch && closeMatch[1].length >= proseFenceLen) {
+        proseFenceLen = 0
+      }
+      pos = lineEnd < text.length ? lineEnd + 1 : text.length
+      continue
+    }
+
+    // 1. `[tool: <title> (<status[, undone]>)]` block (supports single-line & multi-line bash/heredoc titles)
+    const toolHeader = matchToolHeaderAt(text, pos, lineEnd)
+    if (toolHeader) {
+      const endPos = consumeToolBlock(
+        text,
+        pos,
+        toolHeader.headerEnd,
+        toolHeader.title,
+        toolHeader.status,
+        tools,
+        toolState,
+      )
+      pos = endPos < text.length && text[endPos] === '\n' ? endPos + 1 : endPos
+      justConsumedTool = true
+      // Avoid merging surrounding prose lines without a separator
+      if (currentLines.length > 0 && currentLines[currentLines.length - 1] !== '') {
+        currentLines.push('')
+      }
+      continue
+    }
+
+    // 1b. Immediate cutEnd-truncated tool output tail (bare or fenced, e.g. "```\n...pt/homebrew/...") right after a tool block
+    if (justConsumedTool && startsWithCutEndEllipsis(text.slice(pos, Math.min(text.length, pos + 160)))) {
+      const tailPara = readNextParagraphWithinTool(text, pos)
+      pos = tailPara.end < text.length && text[tailPara.end] === '\n' ? tailPara.end + 1 : tailPara.end
+      continue
+    }
+
+    // Blank lines between a tool block and a potential cutEnd tail do not clear `justConsumedTool`
+    if (!trimmed) {
+      currentLines.push(line)
+      pos = lineEnd < text.length ? lineEnd + 1 : text.length
+      continue
+    }
+    justConsumedTool = false
+
+    // 2. Single-line Kettu synthetic step markers
+    if (KETTU_SINGLE_STEP_RE.test(trimmed)) {
+      pos = lineEnd < text.length ? lineEnd + 1 : text.length
+      if (currentLines.length > 0 && currentLines[currentLines.length - 1] !== '') {
+        currentLines.push('')
+      }
+      continue
+    }
+
+    // 3. Multi-line Kettu internal system injection blocks (`[a message from another session]`, `[a plugin, during the turn]`)
+    if (KETTU_BLOCK_STEP_RE.test(trimmed)) {
+      let nextPos = lineEnd < text.length ? lineEnd + 1 : text.length
+      if (nextPos < text.length && text[nextPos] !== '\n') {
+        const para = readNextParagraphWithinTool(text, nextPos)
+        nextPos = para.end < text.length && text[para.end] === '\n' ? para.end + 1 : para.end
+      }
+      pos = Math.max(nextPos, pos + 1)
+      if (currentLines.length > 0 && currentLines[currentLines.length - 1] !== '') {
+        currentLines.push('')
+      }
+      continue
+    }
+
+    // 4. Mid-turn user steer (`[the user, during the turn]\n<message>`) -> split out as clean user segment
+    if (KETTU_USER_MID_TURN_RE.test(trimmed)) {
+      flushAssistant()
+      let nextPos = lineEnd < text.length ? lineEnd + 1 : text.length
+      if (nextPos < text.length && text[nextPos] !== '\n') {
+        const para = readNextParagraphWithinTool(text, nextPos)
+        const rawSteer = text.slice(nextPos, para.end)
+        const cleanSteer = sanitizeUserTurnText(rawSteer)
+        if (!cleanSteer.isSynthetic && cleanSteer.text) {
+          segments.push({ role: 'user', text: cleanSteer.text })
+        }
+        nextPos = para.end < text.length && text[para.end] === '\n' ? para.end + 1 : para.end
+      }
+      pos = Math.max(nextPos, pos + 1)
+      continue
+    }
+
+    // Track legitimate Markdown code fences in assistant prose
+    const openMatch = line.match(/^(`{3,})[^`]*$/)
+    if (openMatch) {
+      proseFenceLen = openMatch[1].length
+    }
+    currentLines.push(line)
+    pos = lineEnd < text.length ? lineEnd + 1 : text.length
+  }
+
+  flushAssistant()
+  return segments
+}
+
+function sanitizeAssistantTurnText(rawAssistant, tools) {
+  const segs = splitAssistantTurnSegments(rawAssistant, tools)
+  return segs
+    .filter((seg) => seg.role === 'assistant' && seg.text)
+    .map((seg) => seg.text)
+    .join('\n\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function turnsToMessages(turns, session, cachedTurns, stepMeta) {
+  const msgs = []
+  const prefix = stepMeta ? `s${stepMeta.num}-` : ''
+  const total = turns.length
+  for (let i = 0; i < total; i++) {
+    const turn = turns[i]
+    const turnNum = stepMeta ? stepMeta.num : turn.number || i + 1
+    const baseNum = turn.number || i + 1
+
+    const cleanUser = sanitizeUserTurnText(turn.user)
+    if (!cleanUser.isSynthetic && cleanUser.text) {
+      msgs.push({
+        id: `${prefix}t${baseNum}-u`,
+        turn: turnNum,
+        stepId: stepMeta ? stepMeta.id : null,
+        stepNum: stepMeta ? stepMeta.num : null,
+        stepName: stepMeta ? stepMeta.name : null,
+        isStepOutput: false,
+        role: 'user',
+        time: '',
+        shortTitle: extractShortTitle(cleanUser.text),
+        tags: detectRichTags(cleanUser.text),
+        markdown: cleanUser.text,
+      })
+    }
+
+    const assistantSegs = splitAssistantTurnSegments(turn.assistant, turn.tools)
+    if (assistantSegs.length > 0) {
+      const meta = attachTelemetryToTurn(turn, i, total, session, cachedTurns)
+      const { toolTrace, toolSummary } = summarizeToolCalls(turn.tools)
+      let lastAssistantIdx = -1
+      for (let s = assistantSegs.length - 1; s >= 0; s--) {
+        if (assistantSegs[s].role === 'assistant') {
+          lastAssistantIdx = s
+          break
+        }
+      }
+      let seenAssistant = 0
+      let midIdx = 0
+      for (let s = 0; s < assistantSegs.length; s++) {
+        const seg = assistantSegs[s]
+        if (seg.role === 'user') {
+          midIdx++
+          msgs.push({
+            id: `${prefix}t${baseNum}-mid${midIdx}-u`,
+            turn: turnNum,
+            stepId: stepMeta ? stepMeta.id : null,
+            stepNum: stepMeta ? stepMeta.num : null,
+            stepName: stepMeta ? stepMeta.name : null,
+            isStepOutput: false,
+            role: 'user',
+            time: '',
+            shortTitle: extractShortTitle(seg.text),
+            tags: detectRichTags(seg.text),
+            markdown: seg.text,
+          })
+        } else {
+          seenAssistant++
+          const isFinalAssistant = s === lastAssistantIdx
+          const msgId = seenAssistant === 1 ? `${prefix}t${baseNum}-a` : `${prefix}t${baseNum}-mid${seenAssistant}-a`
+          msgs.push({
+            id: msgId,
+            turn: turnNum,
+            stepId: stepMeta ? stepMeta.id : null,
+            stepNum: stepMeta ? stepMeta.num : null,
+            stepName: stepMeta ? stepMeta.name : null,
+            isStepOutput: Boolean(stepMeta && i === total - 1 && isFinalAssistant),
+            role: 'assistant',
+            time: '',
+            agent: meta.agent,
+            model: meta.model,
+            effort: meta.effort,
+            telemetry: isFinalAssistant ? meta.telemetry : null,
+            toolTrace: isFinalAssistant ? toolTrace : [],
+            toolSummary: isFinalAssistant ? toolSummary : '',
+            shortTitle: extractShortTitle(seg.text),
+            tags: detectRichTags(seg.text),
+            markdown: seg.text,
+          })
+        }
+      }
+    }
+  }
+  return msgs
+}
+
+function matchBotForSession(session, bots) {
+  if (!session || !Array.isArray(bots) || bots.length === 0) return null
+  const isBotOrigin = session.origin === 'bot_main' || session.origin === 'bot_work'
+  const sessionProjectStr = session.project ? String(session.project) : ''
+  const matchedBotByProject =
+    sessionProjectStr && (isBotOrigin || !session.projectKey)
+      ? bots.find((b) => b.id && sessionProjectStr.includes(b.id)) || null
+      : null
+  return (
+    bots.find((b) => b.sessionId === session.id) ||
+    (session.parentId ? bots.find((b) => b.sessionId === session.parentId) : null) ||
+    matchedBotByProject ||
+    (isBotOrigin && bots.length === 1 ? bots[0] : null)
+  )
+}
+
+async function loadRecentShares() {
+  const raw = await kettu.call('storage.get', STORAGE_RECENT_SHARES_KEY).catch(() => null)
+  return Array.isArray(raw) ? raw.slice(0, MAX_RECENT_SHARES) : []
+}
+
+async function recordRecentShare(entry) {
+  if (!entry || typeof entry !== 'object') return []
+  const list = await loadRecentShares()
+  const item = {
+    id: `sh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: String(entry.title || 'Kettu Share').slice(0, 80),
+    fmt: String(entry.fmt || 'PNG').slice(0, 16),
+    at: Date.now(),
+    sessionId: typeof entry.sessionId === 'string' && entry.sessionId ? entry.sessionId : null,
+    taskId: typeof entry.taskId === 'string' && entry.taskId ? entry.taskId : null,
+    artifactId: typeof entry.artifactId === 'string' && entry.artifactId ? entry.artifactId : null,
+    filePath: typeof entry.filePath === 'string' && entry.filePath ? entry.filePath.slice(0, 200) : null,
+  }
+  const next = [item, ...list].slice(0, MAX_RECENT_SHARES)
+  await kettu.call('storage.set', STORAGE_RECENT_SHARES_KEY, next).catch(() => {})
+  return next
+}
+
+async function loadLastDraft() {
+  const raw = await kettu.call('storage.get', STORAGE_LAST_DRAFT_KEY).catch(() => null)
+  if (!raw || typeof raw !== 'object') return null
+  if (!raw.sessionId && !raw.taskId) return null
+  return {
+    sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : null,
+    taskId: typeof raw.taskId === 'string' ? raw.taskId : null,
+    title: String(raw.title || 'Kettu Share').slice(0, 80),
+    scenario: String(raw.scenario || 'bot'),
+    updatedAt: Number(raw.updatedAt) || Date.now(),
+  }
+}
+
+async function saveLastDraft(draft) {
+  if (!draft) {
+    await kettu.call('storage.set', STORAGE_LAST_DRAFT_KEY, null).catch(() => {})
+    return null
+  }
+  const clean = {
+    sessionId: typeof draft.sessionId === 'string' && draft.sessionId ? draft.sessionId : null,
+    taskId: typeof draft.taskId === 'string' && draft.taskId ? draft.taskId : null,
+    title: String(draft.title || 'Kettu Share').slice(0, 80),
+    scenario: String(draft.scenario || 'bot').slice(0, 24),
+    updatedAt: Date.now(),
+  }
+  if (!clean.sessionId && !clean.taskId) return null
+  await kettu.call('storage.set', STORAGE_LAST_DRAFT_KEY, clean).catch(() => {})
+  return clean
+}
+
+async function listRecentSelectors(botsInput) {
+  const [sessionsRes, tasks, bots] = await Promise.all([
+    kettu
+      .call('sessions.list', {
+        origins: ['user', 'bot_main', 'bot_work', 'task'],
+        limit: 50,
+      })
+      .catch(() => ({ sessions: [] })),
+    listAllTasksSafe(60),
+    botsInput ? Promise.resolve(botsInput) : listBotsSafe(),
+  ])
+  const taskSessionIds = new Set()
+  for (const tk of tasks) {
+    if (Array.isArray(tk.steps)) {
+      for (const st of tk.steps) {
+        if (st && st.sessionId) taskSessionIds.add(st.sessionId)
+      }
+    }
+  }
+  const sessions = (sessionsRes && Array.isArray(sessionsRes.sessions) ? sessionsRes.sessions : [])
+    .filter((s) => !(s.origin === 'task' && taskSessionIds.has(s.id)))
+    .map((s) => {
+      const matched = matchBotForSession(s, bots)
+      const isBotOrigin = s.origin === 'bot_main' || s.origin === 'bot_work'
+      const isBot = isBotOrigin || Boolean(matched)
+      const isProject = !isBot && Boolean(s.projectName || s.projectKey)
+      const scenario = s.origin === 'task' ? 'workflow' : isBot ? 'bot' : isProject ? 'project' : 'bot'
+      let prLabel = ''
+      if (Array.isArray(s.pullRequests) && s.pullRequests.length > 0) {
+        const pr = s.pullRequests[0]
+        prLabel = `PR #${pr.number}`
+      }
+      return {
+        id: s.id,
+        title: s.title || s.projectName || (matched && (matched.name || matched.handle)) || s.agent || 'Untitled',
+        origin: s.origin || 'user',
+        scenario,
+        botId: matched ? matched.id : null,
+        botName: isBot ? ((matched && (matched.name || matched.handle)) || 'Kettu Bot') : null,
+        projectName: s.projectName || null,
+        branch: s.branch || null,
+        prLabel,
+        agent: s.agent || '',
+        model: s.model || '',
+        updatedAt: s.updatedAt || s.createdAt || 0,
+      }
+    })
+  const recentTasks = tasks.slice(0, 24).map((tk) => {
+    const steps = Array.isArray(tk.steps) ? tk.steps : []
+    return {
+      id: tk.id,
+      title: tk.title || tk.workflow || 'Workflow Task',
+      workflow: tk.workflow || 'Workflow',
+      projectName: tk.projectName || null,
+      branch: tk.branch || null,
+      state: tk.state || 'done',
+      stepCount: steps.length,
+      doneCount: steps.filter((st) => st.state === 'done').length,
+      steps: steps.slice(0, 8).map((st) => ({ name: st.name || 'Step', state: st.state || 'done' })),
+      updatedAt: tk.updatedAt || tk.endedAt || tk.createdAt || 0,
+      firstSessionId: (steps.find((st) => st.sessionId) && steps.find((st) => st.sessionId).sessionId) || null,
+    }
+  })
+  return { recentSessions: sessions, recentTasks, bots }
+}
+
+async function buildHubData() {
+  const [{ recentSessions, recentTasks, bots }, recentShares, lastDraft] = await Promise.all([
+    listRecentSelectors(),
+    loadRecentShares(),
+    loadLastDraft(),
+  ])
+  return {
+    recentSessions,
+    recentTasks,
+    bots: bots.map((b) => ({
+      id: b.id,
+      name: b.name || b.handle || b.id,
+      handle: b.handle || b.name || '',
+      agent: b.agent || '',
+      sessionId: b.sessionId || null,
+    })),
+    recentShares,
+    lastDraft,
+  }
+}
+
+async function loadConversationBundle(opts) {
+  const bots = await listBotsSafe()
+  const { recentSessions, recentTasks } = await listRecentSelectors(bots)
+  const telemetryStore = await readTelemetryStore()
+  const allTasks = await listAllTasksSafe(400)
+
+  let targetTask = null
+  let session = null
+
+  if (opts && opts.taskId) {
+    targetTask = allTasks.find((tk) => tk.id === opts.taskId) || null
+  }
+
+  let sessionId = (opts && opts.sessionId) || null
+  if (!sessionId && targetTask && Array.isArray(targetTask.steps)) {
+    const withSess = targetTask.steps.find((st) => st.sessionId)
+    if (withSess) sessionId = withSess.sessionId
+  }
+  if (!sessionId && recentSessions.length > 0) {
+    sessionId = recentSessions[0].id
+  }
+
+  if (sessionId) {
+    try {
+      session = await kettu.call('sessions.get', sessionId)
+    } catch (_) {
+      session = null
+    }
+  }
+
+  if (!session && !targetTask) {
+    return {
+      empty: true,
+      context: { scenario: 'bot', title: 'Kettu Share', sessionId: null, botId: null },
+      messages: [],
+      triggeredId: null,
+      defaultSelectedIds: [],
+      selectionSnippet: null,
+      recentSessions,
+      recentTasks,
+    }
+  }
+
+  // Detect Workflow parent task for `origin === 'task'` (also check archived tasks when needed)
+  if (!targetTask && session && session.origin === 'task') {
+    targetTask =
+      allTasks.find(
+        (tk) => Array.isArray(tk.steps) && tk.steps.some((st) => st.sessionId === session.id),
+      ) || null
+    if (!targetTask) {
+      const archivedTasks = await listAllTasksSafe(400, true)
+      targetTask =
+        archivedTasks.find(
+          (tk) => Array.isArray(tk.steps) && tk.steps.some((st) => st.sessionId === session.id),
+        ) || null
+    }
+  }
+
+  // Case 1: Workflow Task Scenario
+  if (targetTask) {
+    const stepsOut = []
+    const messages = []
+    const steps = Array.isArray(targetTask.steps) ? targetTask.steps : []
+    for (let i = 0; i < steps.length; i++) {
+      const st = steps[i]
+      const num = i + 1
+      let stepSession = null
+      let stepTurns = []
+      let stepDurSec = null
+      if (st.sessionId) {
+        try {
+          stepSession = await kettu.call('sessions.get', st.sessionId)
+          stepTurns = await readSessionTurns(st.sessionId, 20)
+          if (stepSession && stepSession.lastTurn && stepSession.lastTurn.durationMs != null) {
+            stepDurSec = stepSession.lastTurn.durationMs / 1000
+          }
+        } catch (_) {
+          // Skip inaccessible step sessions gracefully
+        }
+      }
+      const stepCached =
+        st.sessionId && telemetryStore.sessions[st.sessionId]
+          ? telemetryStore.sessions[st.sessionId].turns
+          : []
+      if (stepCached.length > 0) {
+        const sumMs = stepCached.reduce((s, r) => s + (r.durationMs || 0), 0)
+        if (sumMs > 0) stepDurSec = sumMs / 1000
+      }
+      const agentName = st.agent || (stepSession && stepSession.agent) || ''
+      const agMeta = getAgentBadgeMeta(agentName)
+      const stepMeta = {
+        id: st.id || `s${num}`,
+        num,
+        name: st.name || `Step ${num}`,
+        state: st.state || 'done',
+        agent: agMeta.label,
+        shortAgent: agMeta.abbr,
+        sessionId: st.sessionId || null,
+        durationSec: stepDurSec,
+      }
+      stepsOut.push(stepMeta)
+      if (stepTurns.length > 0) {
+        messages.push(...turnsToMessages(stepTurns, stepSession, stepCached, stepMeta))
+      }
+    }
+
+    let triggeredId = null
+    let selectionSnippet = null
+    if (opts && opts.triggerText) {
+      const m = matchTriggerInMessages(messages, opts.triggerText, opts.triggerCut)
+      triggeredId = m.matchedId
+      selectionSnippet = m.snippet
+    }
+    const stepOutputs = messages.filter((m) => m.isStepOutput).map((m) => m.id)
+    if (!triggeredId) {
+      triggeredId = stepOutputs[stepOutputs.length - 1] || (messages[messages.length - 1] && messages[messages.length - 1].id) || null
+    }
+    const defaultSelectedIds = selectionSnippet
+      ? [triggeredId].filter(Boolean)
+      : opts && opts.triggerText && triggeredId
+        ? [triggeredId]
+        : stepOutputs.length > 0
+          ? stepOutputs
+          : messages.slice(-2).map((m) => m.id)
+
+    return {
+      empty: false,
+      context: {
+        scenario: 'workflow',
+        origin: 'task',
+        sessionId: session ? session.id : (stepsOut.find((s) => s.sessionId)?.sessionId || null),
+        taskId: targetTask.id,
+        workflowName: targetTask.workflow || 'Workflow',
+        projectKey: targetTask.projectKey || (session && session.projectKey) || null,
+        projectName: targetTask.projectName || (session && session.projectName) || null,
+        branch: targetTask.branch || (session && session.branch) || null,
+        title: targetTask.title || (session && session.title) || targetTask.workflow || 'Workflow',
+        steps: stepsOut,
+        turnCount: stepsOut.length,
+        defaultTitleBar: 'context',
+        defaultShowTools: true,
+        defaultMetaPlacement: 'both',
+      },
+      messages,
+      triggeredId,
+      defaultSelectedIds,
+      selectionSnippet,
+      recentSessions,
+      recentTasks,
+    }
+  }
+
+  // Case 2 & 3: Bot Chat vs Project Session
+  const turns = await readSessionTurns(session.id, 60)
+  const cached = telemetryStore.sessions[session.id] ? telemetryStore.sessions[session.id].turns : []
+  const messages = turnsToMessages(turns, session, cached, null)
+
+  const isBotOrigin = session.origin === 'bot_main' || session.origin === 'bot_work'
+  const matchedBot = matchBotForSession(session, bots)
+  const isBot = isBotOrigin || Boolean(matchedBot)
+  const isProject = !isBot && Boolean(session.projectName || session.projectKey)
+  const scenario = isBot ? 'bot' : isProject ? 'project' : 'bot'
+
+  let botName = 'Kettu'
+  let botId = null
+  if (isBot) {
+    botName = (matchedBot && (matchedBot.name || matchedBot.handle)) || 'Kettu Bot'
+    botId = matchedBot ? matchedBot.id : null
+  }
+
+  let prLabel = ''
+  if (Array.isArray(session.pullRequests) && session.pullRequests.length > 0) {
+    const pr = session.pullRequests[0]
+    prLabel = `PR #${pr.number}${pr.state ? ` · ${pr.state}` : ''}`
+  }
+
+  let triggeredId = null
+  let selectionSnippet = null
+  if (opts && opts.triggerText) {
+    const m = matchTriggerInMessages(messages, opts.triggerText, opts.triggerCut)
+    triggeredId = m.matchedId
+    selectionSnippet = m.snippet
+  }
+  if (!triggeredId && messages.length > 0) {
+    const lastA = [...messages].reverse().find((m) => m.role === 'assistant')
+    triggeredId = (lastA && lastA.id) || messages[messages.length - 1].id
+  }
+
+  let defaultSelectedIds = []
+  if (triggeredId) {
+    if (selectionSnippet) {
+      defaultSelectedIds = [triggeredId]
+    } else if (scenario === 'project' && !(opts && opts.triggerText)) {
+      const trigMsg = messages.find((m) => m.id === triggeredId)
+      defaultSelectedIds = trigMsg
+        ? messages.filter((m) => m.turn === trigMsg.turn).map((m) => m.id)
+        : [triggeredId]
+    } else {
+      defaultSelectedIds = [triggeredId]
+    }
+  }
+
+  return {
+    empty: false,
+    context: {
+      scenario,
+      origin: session.origin || 'user',
+      sessionId: session.id,
+      projectKey: session.projectKey || null,
+      projectName: session.projectName || null,
+      branch: session.branch || null,
+      prLabel,
+      changedFiles: session.lastTurn && session.lastTurn.changedFiles != null ? session.lastTurn.changedFiles : null,
+      botId,
+      botName,
+      title: session.title || session.projectName || (isBot ? `@${botName}` : 'Kettu Conversation'),
+      turnCount: turns.length,
+      defaultTitleBar: scenario === 'project' ? 'context' : 'macos',
+      defaultShowTools: scenario === 'project',
+      defaultMetaPlacement: scenario === 'project' ? 'per-msg' : 'exif',
+    },
+    messages,
+    triggeredId,
+    defaultSelectedIds,
+    selectionSnippet,
+    recentSessions,
+    recentTasks,
+  }
+}
+
+// ============================================================================
+// Safe Chunked File Export (`files.write` with idempotency, TTL & 20MB cap)
+// ============================================================================
+
+function sweepExpiredExports(now) {
+  for (const [id, entry] of pendingExports) {
+    if (now - entry.createdAt > CHUNK_TTL_MS) {
+      pendingExports.delete(id)
+    }
+  }
+}
+
+async function writeWithFallbackTargets(fileName, projectKey, sessionId, writeFn, locale) {
+  const safeName = sanitizeFileName(fileName, '.png')
+  const exportDir = await readSettingSafe('exportDir', '')
+  const candidates = []
+  if (exportDir) {
+    candidates.push({
+      place: { setting: 'exportDir', path: safeName },
+      displayPath: `${exportDir}/${safeName}`,
+      usedFallback: false,
+    })
+  } else {
+    const rel = `exports/kettu-share/${safeName}`
+    if (projectKey) {
+      candidates.push({ place: { project: projectKey, path: rel }, displayPath: rel, usedFallback: true })
+    }
+    if (sessionId) {
+      candidates.push({ place: { session: sessionId, path: rel }, displayPath: rel, usedFallback: true })
+    }
+  }
+  if (candidates.length === 0) {
+    return {
+      ok: false,
+      needsExportDir: true,
+      error: t(
+        locale,
+        '请先在 Kettu Share 插件设置中选择「默认导出目录」。',
+        'Please choose a Default export folder in Kettu Share plugin settings first.',
+      ),
+    }
+  }
+  let lastErr = null
+  for (const target of candidates) {
+    try {
+      const written = await writeFn(target.place)
+      return {
+        ok: true,
+        path: (written && written.path) || target.displayPath,
+        size: written && written.size,
+        usedFallback: target.usedFallback,
+      }
+    } catch (err) {
+      lastErr = err
+    }
+  }
+  return {
+    ok: false,
+    needsExportDir: !exportDir,
+    error: !exportDir
+      ? t(
+          locale,
+          '当前会话不在已注册项目目录内，请先在 Kettu Share 插件设置中选择「默认导出目录」。',
+          'This session has no writable project folder. Please set a Default export folder in Kettu Share settings.',
+        )
+      : lastErr && lastErr.message
+        ? lastErr.message
+        : t(locale, '写入导出文件失败', 'Failed to write exported file'),
+  }
+}
+
+async function writeTextFileExport(fileName, textContent, projectKey, sessionId, locale) {
+  const chunkChars = 400000
+  const res = await writeWithFallbackTargets(
+    fileName,
+    projectKey,
+    sessionId,
+    async (place) => {
+      let written = null
+      for (let offset = 0; offset < textContent.length || offset === 0; offset += chunkChars) {
+        const slice = textContent.slice(offset, offset + chunkChars)
+        written = await kettu.call(
+          'files.write',
+          Object.assign({}, place, {
+            text: slice,
+            mode: offset === 0 ? 'replace' : 'append',
+          }),
+        )
+      }
+      return written
+    },
+    locale,
+  )
+  if (res.ok && !res.size) res.size = textContent.length
+  return res
+}
+
+async function handleExportChunk(data, locale) {
+  const now = Date.now()
+  sweepExpiredExports(now)
+
+  const transferId = typeof data.transferId === 'string' && data.transferId.length <= 80 ? data.transferId : ''
+  const index = Number(data.index)
+  const total = Number(data.total)
+  const base64 = typeof data.base64 === 'string' ? data.base64 : ''
+  if (
+    !transferId ||
+    !Number.isInteger(index) ||
+    !Number.isInteger(total) ||
+    total < 1 ||
+    total > 128 ||
+    index < 0 ||
+    index >= total ||
+    !base64 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)
+  ) {
+    return { ok: false, error: t(locale, '无效的导出分片参数', 'Invalid export chunk payload') }
+  }
+
+  const approxBytes = Math.floor((base64.length * 3) / 4)
+  let entry = pendingExports.get(transferId)
+  if (!entry) {
+    entry = {
+      chunks: new Array(total),
+      total,
+      received: 0,
+      bytes: 0,
+      fileName: sanitizeFileName(data.fileName || 'kettu-share.png', '.png'),
+      projectKey: typeof data.projectKey === 'string' && data.projectKey ? data.projectKey : null,
+      sessionId: typeof data.sessionId === 'string' && data.sessionId ? data.sessionId : null,
+      createdAt: now,
+    }
+    pendingExports.set(transferId, entry)
+  }
+
+  if (entry.total !== total) {
+    pendingExports.delete(transferId)
+    return { ok: false, error: t(locale, '分片总数不匹配', 'Export chunk total mismatch') }
+  }
+
+  // Idempotent guard: ignore duplicate chunk index without double-counting received!
+  if (entry.chunks[index] === undefined) {
+    if (entry.bytes + approxBytes > MAX_UPLOAD_BYTES) {
+      pendingExports.delete(transferId)
+      return { ok: false, error: t(locale, '导出文件超过 20 MB 上限', 'Export file exceeds 20 MB limit') }
+    }
+    entry.chunks[index] = base64
+    entry.received += 1
+    entry.bytes += approxBytes
+  }
+
+  if (entry.received < entry.total) {
+    return { ok: true, complete: false, received: entry.received, total: entry.total }
+  }
+
+  // Verify zero holes before writing
+  for (let i = 0; i < entry.total; i++) {
+    if (typeof entry.chunks[i] !== 'string' || !entry.chunks[i]) {
+      pendingExports.delete(transferId)
+      return { ok: false, error: t(locale, '分片不完整，请重试导出', 'Missing export chunk, please retry') }
+    }
+  }
+
+  try {
+    const res = await writeWithFallbackTargets(
+      entry.fileName,
+      entry.projectKey,
+      entry.sessionId,
+      async (place) => {
+        let written = null
+        for (let i = 0; i < entry.total; i++) {
+          written = await kettu.call(
+            'files.write',
+            Object.assign({}, place, {
+              base64: entry.chunks[i],
+              mode: i === 0 ? 'replace' : 'append',
+            }),
+          )
+        }
+        return written
+      },
+      locale,
+    )
+    if (!res.ok) return res
+    return {
+      ok: true,
+      complete: true,
+      path: res.path,
+      size: res.size || entry.bytes,
+      usedFallback: res.usedFallback,
+    }
+  } finally {
+    pendingExports.delete(transferId)
+  }
+}
+
+// ============================================================================
+// Artifact Creation Helper (`tools.call('create_artifact', ...)`)
+// ============================================================================
+
+function extractArtifactId(res) {
+  if (!res) return null
+  if (res.data && typeof res.data === 'object') {
+    if (typeof res.data.id === 'string' && res.data.id) return res.data.id
+    if (res.data.artifact && typeof res.data.artifact.id === 'string') return res.data.artifact.id
+  }
+  if (typeof res.text === 'string') {
+    const m = res.text.match(/\b(art_[A-Za-z0-9_-]{8,})\b/)
+    if (m) return m[1]
+  }
+  return null
+}
+
+async function createShareArtifact(title, html, note, projectKey, autoOpen) {
+  let targetProject = projectKey || null
+  if (!targetProject) {
+    try {
+      const { projects } = await kettu.call('workspace.projects')
+      if (Array.isArray(projects) && projects.length > 0) {
+        targetProject = projects[0].projectKey || null
+      }
+    } catch (_) {
+      targetProject = null
+    }
+  }
+  const res = await kettu.call(
+    'tools.call',
+    'create_artifact',
+    {
+      title: String(title || 'Kettu Share').slice(0, 120),
+      html,
+      note: note || 'Generated by Kettu Share',
+    },
+    targetProject ? { project: targetProject } : {},
+  )
+  if (res && res.failed) {
+    return { ok: false, error: res.text || 'create_artifact failed' }
+  }
+  const artifactId = extractArtifactId(res)
+  if (autoOpen && artifactId) {
+    try {
+      await kettu.call('ui.openArtifact', artifactId)
+    } catch (_) {
+      // Ignore if outside click window
+    }
+  }
+  return { ok: true, artifactId, text: (res && res.text) || '' }
+}
+
+// ============================================================================
+// Mobile / Fallback Native Page View (`share-mobile`)
+// ============================================================================
+
+async function loadMobileState() {
+  const saved = await kettu.call('storage.get', STORAGE_MOBILE_STATE_KEY).catch(() => null)
+  return saved && typeof saved === 'object' ? saved : {}
+}
+
+function selectMobileMessages(bundle, rangeValue, pickedIds) {
+  const msgs = bundle.messages || []
+  if (Array.isArray(pickedIds) && pickedIds.length > 0 && rangeValue === 'custom') {
+    const set = new Set(pickedIds)
+    const filtered = msgs.filter((m) => set.has(m.id))
+    if (filtered.length > 0) return filtered
+  }
+  if (rangeValue === 'snippet' && bundle.selectionSnippet) {
+    const base = msgs.find((m) => m.id === bundle.triggeredId) || msgs[msgs.length - 1] || {}
+    return [
+      {
+        id: 'snippet',
+        turn: base.turn || 1,
+        role: base.role || 'assistant',
+        agent: base.agent || '',
+        model: base.model || '',
+        effort: base.effort || '',
+        telemetry: base.telemetry || null,
+        markdown: bundle.selectionSnippet,
+      },
+    ]
+  }
+  if (rangeValue === 'trigger' && bundle.triggeredId) {
+    const one = msgs.find((m) => m.id === bundle.triggeredId)
+    if (one) return [one]
+  }
+  if (rangeValue === 'pair' && bundle.triggeredId) {
+    const trig = msgs.find((m) => m.id === bundle.triggeredId)
+    if (trig) return msgs.filter((m) => m.turn === trig.turn)
+  }
+  if (rangeValue === 'wf-outputs') {
+    const outs = msgs.filter((m) => m.isStepOutput)
+    if (outs.length > 0) return outs
+  }
+  if (rangeValue === 'recent3') {
+    return msgs.slice(-6)
+  }
+  if (rangeValue === 'all') {
+    return msgs
+  }
+  // Default: bundle.defaultSelectedIds
+  const defSet = new Set(bundle.defaultSelectedIds || [])
+  const defMsgs = msgs.filter((m) => defSet.has(m.id))
+  return defMsgs.length > 0 ? defMsgs : msgs.slice(-2)
+}
+
+async function resolveTriggerForView(params, context) {
+  const paramSessionId = params && params.sessionId ? params.sessionId : null
+  const paramTaskId = params && params.taskId ? params.taskId : null
+  const paramToken = params && params.trigger ? params.trigger : null
+  const ctxSessionId = context && context.session ? context.session.id : null
+
+  let triggerText = null
+  let triggerCut = false
+  let sessionId = paramSessionId || ctxSessionId || null
+
+  // Strictly match ONLY explicit trigger tokens — never auto-hijack sidebar entry with stale lastTrigger!
+  if (paramToken) {
+    const lastTrigger = await kettu.call('storage.get', STORAGE_TRIGGER_KEY).catch(() => null)
+    if (lastTrigger && typeof lastTrigger === 'object' && lastTrigger.token === paramToken) {
+      sessionId = sessionId || lastTrigger.sessionId || null
+      triggerText = lastTrigger.text || null
+      triggerCut = Boolean(lastTrigger.cut)
+    }
+  }
+  const hasExplicitContext = Boolean(sessionId || paramTaskId || paramToken)
+  return { sessionId, taskId: paramTaskId, triggerText, triggerCut, hasExplicitContext }
+}
+
+async function buildMobileFallbackView(request) {
+  const locale = request.locale || 'zh-CN'
+  const { prefs } = await loadPrefs()
+  const mobileState = await loadMobileState()
+  const resolved = await resolveTriggerForView(request.params, request.context)
+  const activeSessionId = (request.params && request.params.sessionId) || mobileState.sessionId || resolved.sessionId
+  const activeTaskId = (request.params && request.params.taskId) || mobileState.taskId || resolved.taskId
+  const openedWithoutContext = !resolved.hasExplicitContext && !mobileState.sessionId && !mobileState.taskId
+
+  const bundle = await loadConversationBundle({
+    sessionId: activeSessionId,
+    taskId: activeTaskId,
+    triggerText: resolved.triggerText,
+    triggerCut: resolved.triggerCut,
+  })
+
+  if (bundle.empty) {
+    return {
+      blocks: [
+        {
+          type: 'empty',
+          icon: 'sparkles',
+          title: t(locale, '还没有可分享的会话', 'No sessions to share yet'),
+          description: t(
+            locale,
+            '开始一段 Bot 对话、项目会话或工作流后，即可在这里生成带钢印的高清分享长图与离线卡片。',
+            'Start a Bot chat, project session, or workflow, then return here to create embossed share cards and Artifacts.',
+          ),
+        },
+      ],
+    }
+  }
+
+  const ctx = bundle.context
+  const isWf = ctx.scenario === 'workflow'
+  const sessionOptions = [
+    ...bundle.recentSessions.slice(0, 20).map((s) => ({
+      value: `s:${s.id}`,
+      label: `${s.origin === 'bot_main' || s.origin === 'bot_work' ? 'Bot' : s.origin === 'task' ? 'Workflow' : 'Session'} · ${String(s.title).slice(0, 40)}`,
+    })),
+    ...bundle.recentTasks.slice(0, 10).map((tk) => ({
+      value: `t:${tk.id}`,
+      label: `Workflow · ${String(tk.title).slice(0, 40)}`,
+    })),
+  ]
+  const currentTargetVal = ctx.taskId ? `t:${ctx.taskId}` : ctx.sessionId ? `s:${ctx.sessionId}` : sessionOptions[0]?.value || ''
+  if (currentTargetVal && !sessionOptions.some((o) => o.value === currentTargetVal)) {
+    sessionOptions.unshift({ value: currentTargetVal, label: String(ctx.title || 'Current').slice(0, 44) })
+  }
+
+  const rangeOptions = [
+    ...(bundle.selectionSnippet
+      ? [{ value: 'snippet', label: t(locale, '所选划词片段', 'Selected text snippet') }]
+      : []),
+    { value: 'trigger', label: t(locale, '仅当前触发回复', 'Triggered reply only') },
+    { value: 'pair', label: t(locale, '当前轮完整问答', 'Current Q&A turn') },
+    ...(isWf ? [{ value: 'wf-outputs', label: t(locale, '✨ 各阶段结论（工作流战报）', '✨ All stage conclusions (Workflow report)') }] : []),
+    { value: 'recent3', label: t(locale, '最近 3 轮对话', 'Latest 3 turns') },
+    { value: 'all', label: t(locale, `全部消息 (${bundle.messages.length} 条)`, `All messages (${bundle.messages.length})`) },
+    { value: 'custom', label: t(locale, '使用下方自定义勾选', 'Use custom selection below') },
+  ]
+  const defaultRange = bundle.selectionSnippet ? 'snippet' : isWf ? 'wf-outputs' : 'pair'
+
+  const msgChoiceOptions = bundle.messages.slice(-24).map((m) => ({
+    value: m.id,
+    label: `${isWf ? `Step ${m.stepNum}` : `#${m.turn}`} · ${m.role === 'user' ? t(locale, '问', 'Q') : t(locale, '答', 'A')} · ${m.shortTitle}`,
+  }))
+
+  const scenarioLabel =
+    ctx.scenario === 'workflow'
+      ? t(locale, `工作流 · ${ctx.workflowName}`, `Workflow · ${ctx.workflowName}`)
+      : ctx.scenario === 'project'
+        ? t(locale, `项目会话 · ${ctx.projectName || ''}`, `Project · ${ctx.projectName || ''}`)
+        : t(locale, `Bot 聊天 · @${ctx.botName || 'Kettu'}`, `Bot Chat · @${ctx.botName || 'Kettu'}`)
+
+  return {
+    blocks: [
+      {
+        type: 'heading',
+        level: 1,
+        icon: 'sparkles',
+        text: 'Kettu Share',
+        description: openedWithoutContext
+          ? t(
+              locale,
+              '从侧边栏进入：请先在下方选择要分享的会话或工作流（可点「切换所选会话」加载完整消息列表），再一键生成高清长图。',
+              'Opened from sidebar: pick any session or workflow below (tap Load Selected Session to inspect its turns), then generate a Retina PNG Artifact.',
+            )
+          : t(
+              locale,
+              '手机端一键生成内置离线出图引擎的 HTML Artifact，打开后自动合成高清长图并支持长按存入相册。',
+              'Generate an offline Artifact with built-in Retina PNG exporter — ready to save to Photos on iOS & Android.',
+            ),
+      },
+      {
+        type: 'fields',
+        title: t(locale, '当前会话摘要', 'Session Summary'),
+        items: [
+          { label: t(locale, '场景类型', 'Scenario'), value: scenarioLabel, tone: 'info' },
+          { label: t(locale, '会话标题', 'Title'), value: ctx.title || 'Kettu Share' },
+          {
+            label: t(locale, '消息数量', 'Messages'),
+            value: `${bundle.messages.length} ${t(locale, '条', 'messages')}`,
+          },
+          ...(ctx.branch ? [{ label: t(locale, 'Git 分支', 'Branch'), value: ctx.branch, mono: true }] : []),
+        ],
+      },
+      {
+        type: 'form',
+        id: 'mobile-share-form',
+        title: t(locale, '分享卡片配置', 'Share Card Settings'),
+        fields: [
+          {
+            key: 'target',
+            type: 'choice',
+            label: t(locale, '选择会话 / 工作流', 'Session or Workflow'),
+            options: sessionOptions.slice(0, 50),
+            value: currentTargetVal,
+          },
+          {
+            key: 'title',
+            type: 'text',
+            label: t(locale, '卡片标题', 'Card Title'),
+            value: ctx.title || 'Kettu Share',
+            maxLength: 80,
+          },
+          {
+            key: 'range',
+            type: 'choice',
+            label: t(locale, '消息范围', 'Message Scope'),
+            options: rangeOptions,
+            value: defaultRange,
+          },
+          {
+            key: 'pickedIds',
+            type: 'choices',
+            label: t(locale, '自选消息 / 工作流阶段（当上方选“自定义勾选”时生效）', 'Pick specific messages (with Custom scope)'),
+            options: msgChoiceOptions,
+            value: bundle.defaultSelectedIds.filter((id) => msgChoiceOptions.some((o) => o.value === id)),
+          },
+          {
+            key: 'theme',
+            type: 'choice',
+            label: t(locale, '卡片主题', 'Theme'),
+            options: THEMES.map((th) => ({ value: th.id, label: isZh(locale) ? th.name : th.enName })),
+            value: prefs.theme || 'follow',
+          },
+          {
+            key: 'width',
+            type: 'choice',
+            label: t(locale, '卡片宽度（手机推荐 440px）', 'Card Width (440px recommended for mobile)'),
+            options: [
+              { value: '440', label: t(locale, '440 px（手机推荐）', '440 px (Mobile)') },
+              { value: '640', label: t(locale, '640 px（桌面标准）', '640 px (Desktop)') },
+              { value: '780', label: t(locale, '780 px（宽幅工程）', '780 px (Wide)') },
+            ],
+            value: '440',
+          },
+          {
+            key: 'titleBar',
+            type: 'choice',
+            label: t(locale, '顶栏样式', 'Title Bar'),
+            options: [
+              { value: 'auto', label: t(locale, '自动匹配场景', 'Auto match scenario') },
+              { value: 'context', label: t(locale, '项目 / 工作流上下文顶栏', 'Context header') },
+              { value: 'macos', label: t(locale, 'macOS 窗口', 'macOS window') },
+              { value: 'qq', label: t(locale, 'QQ 聊天顶栏', 'Chat header') },
+              { value: 'editorial', label: t(locale, '极简文档头', 'Editorial header') },
+              { value: 'none', label: t(locale, '隐藏顶栏', 'None') },
+            ],
+            value: prefs.titleBar || 'auto',
+          },
+          {
+            key: 'stampStyle',
+            type: 'choice',
+            label: t(locale, '底部印记工艺', 'Bottom Imprint'),
+            options: [
+              { value: 'deboss', label: t(locale, '盲压钢印（默认）', 'Blind Deboss (Default)') },
+              { value: 'engraved', label: t(locale, '精细蚀刻', 'Fine Engraved') },
+              { value: 'seal', label: t(locale, '居中压印', 'Centered Crest') },
+              { value: 'wax', label: t(locale, '信封火漆蜡封', 'Envelope Wax Seal') },
+              { value: 'none', label: t(locale, '关闭印记', 'Off') },
+            ],
+            value: prefs.showImprint === false ? 'none' : prefs.stampStyle || 'deboss',
+          },
+          {
+            key: 'currency',
+            type: 'choice',
+            label: t(locale, '费用货币', 'Cost Currency'),
+            options: CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} ${isZh(locale) ? c.name : c.enName}` })),
+            value: prefs.currency || 'USD',
+          },
+          {
+            key: 'showTools',
+            type: 'switch',
+            label: t(locale, '附带工具调用轨迹', 'Include tool call trace'),
+            value: ctx.defaultShowTools === true,
+          },
+          {
+            key: 'showMeta',
+            type: 'switch',
+            label: t(locale, '显示引擎规格与消耗 EXIF', 'Show model & usage EXIF'),
+            value: prefs.showMeta !== false,
+          },
+        ],
+        submit: {
+          id: 'mobile-png-artifact',
+          label: t(locale, '📸 生成手机高清长图（Artifact 内一键存相册）', '📸 Generate Mobile PNG Artifact (Save to Photos)'),
+          icon: 'sparkles',
+          primary: true,
+        },
+        actions: [
+          {
+            id: 'mobile-read-artifact',
+            label: t(locale, '生成交互式阅读 Artifact', 'Interactive HTML Artifact'),
+            icon: 'file',
+          },
+          {
+            id: 'mobile-export-html',
+            label: t(locale, '导出独立 HTML', 'Export Standalone HTML'),
+            icon: 'code',
+          },
+          {
+            id: 'mobile-copy-md',
+            label: t(locale, '复制 Markdown', 'Copy Markdown'),
+            icon: 'check',
+          },
+          {
+            id: 'mobile-switch-target',
+            label: t(locale, '切换所选会话', 'Load Selected Session'),
+            icon: 'reload',
+          },
+        ],
+      },
+    ],
+  }
+}
+
+async function handleMobileAction(request) {
+  const locale = request.locale || 'zh-CN'
+  const values = request.values || {}
+  const targetVal = String(values.target || '')
+  let sessionId = null
+  let taskId = null
+  if (targetVal.startsWith('t:')) taskId = targetVal.slice(2)
+  else if (targetVal.startsWith('s:')) sessionId = targetVal.slice(2)
+
+  if (request.action === 'mobile-switch-target') {
+    await kettu.call('storage.set', STORAGE_MOBILE_STATE_KEY, { sessionId, taskId })
+    await kettu.call('views.refresh', { view: 'share-mobile' })
+    return { notice: t(locale, '已切换到所选会话', 'Switched session') }
+  }
+
+  const { prefs } = await loadPrefs()
+  const resolved = await resolveTriggerForView(request.params, request.context)
+  const bundle = await loadConversationBundle({
+    sessionId: sessionId || resolved.sessionId,
+    taskId: taskId || resolved.taskId,
+    triggerText: resolved.triggerText,
+    triggerCut: resolved.triggerCut,
+  })
+  if (bundle.empty) {
+    return { error: t(locale, '当前没有可导出的会话消息', 'No session messages available to export') }
+  }
+
+  const hostMode = (await kettu.call('app.colorMode').catch(() => 'light')) || 'light'
+  const stampChoice = String(values.stampStyle || prefs.stampStyle || 'deboss')
+  const resolvedBotAvatar = resolveBotAvatarDataUrl(bundle.context, prefs)
+  const cardPrefs = Object.assign({}, prefs, {
+    theme: String(values.theme || prefs.theme || 'follow'),
+    width: Number(values.width || 440) || 440,
+    titleBar: String(values.titleBar || prefs.titleBar || 'auto'),
+    stampStyle: stampChoice === 'none' ? 'deboss' : stampChoice,
+    showImprint: stampChoice !== 'none',
+    currency: String(values.currency || prefs.currency || 'USD'),
+    showTools: values.showTools === true,
+    showMeta: values.showMeta !== false,
+    botAvatarDataUrl: resolvedBotAvatar,
+    tableOverflow: 'auto-card',
+    codeOverflow: 'wrap',
+  })
+
+  const chosenMessages = selectMobileMessages(
+    bundle,
+    String(values.range || 'pair'),
+    Array.isArray(values.pickedIds) ? values.pickedIds : [],
+  )
+  const cardTitle = String(values.title || bundle.context.title || 'Kettu Share').trim()
+  const payload = {
+    locale,
+    title: cardTitle,
+    context: bundle.context,
+    messages: chosenMessages,
+    prefs: cardPrefs,
+    hostMode,
+    staticExport: true,
+    autoExportPng: request.action === 'mobile-png-artifact',
+  }
+
+  if (request.action === 'mobile-copy-md') {
+    const md = buildMarkdownExport(payload)
+    await kettu.call('system.clipboard.write', md.slice(0, 500000))
+    return { notice: t(locale, `已复制 ${chosenMessages.length} 条消息的 Markdown 到剪贴板`, 'Copied Markdown to clipboard') }
+  }
+
+  if (request.action === 'mobile-export-html') {
+    const html = buildStandaloneArtifactHtml(
+      Object.assign({}, payload, { hostTheme: lastKnownHostTheme, autoExportPng: false }),
+    )
+    const fileName = sanitizeFileName(`kettu-share-${cardTitle.slice(0, 24)}.html`, '.html')
+    const saved = await writeTextFileExport(fileName, html, bundle.context.projectKey, bundle.context.sessionId, locale)
+    if (!saved.ok) return { error: saved.error }
+    await recordRecentShare({
+      title: cardTitle,
+      fmt: 'HTML',
+      sessionId: bundle.context.sessionId || null,
+      taskId: bundle.context.taskId || null,
+      filePath: saved.path,
+    })
+    return { notice: t(locale, `已保存离线 HTML：${saved.path}`, `Saved offline HTML: ${saved.path}`) }
+  }
+
+  if (request.action === 'mobile-png-artifact' || request.action === 'mobile-read-artifact') {
+    const html = buildStandaloneArtifactHtml(Object.assign({}, payload, { hostTheme: lastKnownHostTheme }))
+    const artTitle =
+      request.action === 'mobile-png-artifact'
+        ? t(locale, `${cardTitle}（长图出图页）`, `${cardTitle} (PNG Exporter)`)
+        : t(locale, `${cardTitle}（分享卡片）`, `${cardTitle} (Share Card)`)
+    const created = await createShareArtifact(
+      artTitle,
+      html,
+      request.action === 'mobile-png-artifact'
+        ? 'Kettu Share mobile PNG exporter Artifact'
+        : 'Kettu Share interactive HTML Artifact',
+      bundle.context.projectKey,
+      true,
+    )
+    if (!created.ok) return { error: created.error }
+    await recordRecentShare({
+      title: cardTitle,
+      fmt: 'Artifact',
+      sessionId: bundle.context.sessionId || null,
+      taskId: bundle.context.taskId || null,
+      artifactId: created.artifactId || null,
+    })
+    return {
+      notice:
+        request.action === 'mobile-png-artifact'
+          ? t(locale, '已生成手机出图 Artifact！打开后自动合成高清 PNG，长按即可存相册。', 'PNG Artifact created! Open it to auto-render and save to Photos.')
+          : t(locale, '已生成交互式分享 Artifact', 'Interactive share Artifact created'),
+    }
+  }
+
+  return { error: t(locale, `未知操作：${request.action}`, `Unknown action: ${request.action}`) }
+}
+
+// ============================================================================
+// Top-Level Kettu Event & Hook Registrations
+// ============================================================================
+
+kettu.on('session.turnEnded', async (event) => {
+  try {
+    await recordTurnEndedTelemetry(event)
+  } catch (err) {
+    console.warn('Failed to cache turnEnded telemetry:', err && err.message ? err.message : String(err))
+  }
+})
+
+kettu.on('slot.run', async (req) => {
+  const { id, session, text, cut } = req
+  if (id !== 'share-message' && id !== 'share-session-menu') return
+  const { openMode } = await loadPrefs()
+  const targetView = openMode === 'pane' ? 'share-pane' : 'share-studio'
+  const token = await kettu.call('random.bytes', 6).catch(() => String(Date.now()))
+  const triggerState = {
+    token,
+    sessionId: session ? session.id : null,
+    text: id === 'share-message' && typeof text === 'string' ? text : null,
+    cut: Boolean(cut),
+    at: Date.now(),
+  }
+  await kettu.call('storage.set', STORAGE_TRIGGER_KEY, triggerState)
+  const params = { trigger: token }
+  if (session && session.id) params.sessionId = session.id
+  return { open: { view: targetView, params } }
+})
+
+kettu.on('action.run', async ({ action, context }) => {
+  if (action !== 'open-share') return
+  const params = {}
+  if (context && context.session && context.session.id) {
+    params.sessionId = context.session.id
+  }
+  return { open: { view: 'share-pane', params } }
+})
+
+kettu.on('slot.export', async (req) => {
+  if (req.id !== 'share-html-card') return
+  const key = `${req.title || 'conversation'}:${req.parts}`
+  let buf = pendingSlotExports.get(key)
+  if (!buf || req.part === 1) {
+    buf = []
+    pendingSlotExports.set(key, buf)
+  }
+  buf.push(String(req.text || ''))
+  if (req.part < req.parts) {
+    return { text: '' }
+  }
+  pendingSlotExports.delete(key)
+  const fullMd = buf.join('')
+  const parsed = parseExportConversationMarkdown(fullMd, req.title)
+  parsed.messages = parsed.messages
+    .map((m) => {
+      if (m.role === 'user') {
+        const clean = sanitizeUserTurnText(m.markdown)
+        if (clean.isSynthetic || !clean.text) return null
+        return Object.assign({}, m, { markdown: clean.text })
+      }
+      const clean = sanitizeAssistantTurnText(m.markdown, null)
+      if (!clean) return null
+      return Object.assign({}, m, { markdown: clean })
+    })
+    .filter(Boolean)
+  const { prefs } = await loadPrefs()
+  const hostMode = (await kettu.call('app.colorMode').catch(() => 'light')) || 'light'
+  const html = buildStandaloneArtifactHtml({
+    locale: req.locale,
+    title: parsed.title,
+    context: { scenario: 'bot', title: parsed.title, botName: prefs.botName || 'Kettu' },
+    messages: parsed.messages,
+    prefs,
+    hostMode,
+    hostTheme: lastKnownHostTheme && lastKnownHostTheme.mode === hostMode ? lastKnownHostTheme : null,
+    staticExport: false,
+    autoExportPng: false,
+  })
+  const fileName = sanitizeFileName(`${parsed.title || 'kettu-share'}.html`, '.html')
+  return { name: fileName, text: html }
+})
+
+kettu.on('view.data', async (req) => {
+  if (req.view !== 'share-mobile') return
+  return buildMobileFallbackView(req)
+})
+
+kettu.on('view.action', async (req) => {
+  if (req.view !== 'share-mobile') return
+  return handleMobileAction(req)
+})
+
+kettu.on('settings.changed', async ({ key, value }) => {
+  if (key !== 'exportDir') return
+  const nextDir = typeof value === 'string' ? value : ''
+  try {
+    await kettu.call('ui.postMessage', {
+      type: 'settings.exportDir',
+      exportDirConfigured: Boolean(nextDir),
+      exportDir: nextDir,
+    })
+  } catch (_) {
+    // Ignore when no custom view is currently open
+  }
+  try {
+    await kettu.call('views.refresh', { view: 'share-mobile' })
+  } catch (_) {
+    // Ignore when share-mobile is not open
+  }
+})
+
+kettu.on('ui.message', async ({ view, params, locale, context, frame, message }) => {
+  if (view !== 'share-studio' && view !== 'share-pane') return
+  if (!message || typeof message !== 'object') return
+
+  const reply = (payload) => kettu.call('ui.postMessage', payload, { frame })
+  const msg = /** @type {Record<string, any>} */ (message)
+
+  try {
+    if (msg.type === 'hub.list') {
+      const [{ prefs, exportDir, openMode }, hub] = await Promise.all([loadPrefs(), buildHubData()])
+      await reply({
+        type: 'hub',
+        view,
+        locale,
+        prefs,
+        exportDirConfigured: Boolean(exportDir),
+        exportDir: exportDir || '',
+        openMode,
+        hub,
+      })
+      return
+    }
+
+    if (msg.type === 'init' || msg.type === 'loadSession') {
+      const [{ prefs, exportDir, openMode }, hub] = await Promise.all([loadPrefs(), buildHubData()])
+      const resolved =
+        msg.type === 'loadSession'
+          ? {
+              sessionId: typeof msg.sessionId === 'string' ? msg.sessionId : null,
+              taskId: typeof msg.taskId === 'string' ? msg.taskId : null,
+              triggerText: null,
+              triggerCut: false,
+              hasExplicitContext: true,
+            }
+          : await resolveTriggerForView(params, context)
+
+      // Sidebar main entry (share-studio with zero explicit session/task/trigger context)
+      // MUST always land on Share Hub without auto-hijacking into any session!
+      if (msg.type === 'init' && view === 'share-studio' && !resolved.hasExplicitContext) {
+        await reply({
+          type: 'hub',
+          view,
+          locale,
+          prefs,
+          exportDirConfigured: Boolean(exportDir),
+          exportDir: exportDir || '',
+          openMode,
+          hub,
+        })
+        return
+      }
+
+      const bundle = await loadConversationBundle(resolved)
+      await reply({
+        type: 'state',
+        view,
+        locale,
+        prefs,
+        exportDirConfigured: Boolean(exportDir),
+        exportDir: exportDir || '',
+        openMode,
+        bundle,
+        hub,
+      })
+      return
+    }
+
+    if (msg.type === 'draft.save') {
+      const savedDraft = await saveLastDraft(msg.draft || null)
+      await reply({ type: 'draft.saved', lastDraft: savedDraft })
+      return
+    }
+
+    if (msg.type === 'artifact.open') {
+      const aid = typeof msg.artifactId === 'string' ? msg.artifactId : ''
+      if (aid) {
+        await kettu.call('ui.openArtifact', aid)
+      }
+      return
+    }
+
+    if (msg.type === 'prefs.save') {
+      const next = await savePrefs(msg.patch)
+      await reply({ type: 'prefs.saved', prefs: next })
+      return
+    }
+
+    if (msg.type === 'session.focus') {
+      const sid = typeof msg.sessionId === 'string' ? msg.sessionId : ''
+      if (!sid) {
+        await reply({ type: 'toast', tone: 'warning', text: t(locale, '没有可返回的原会话', 'No session to return to') })
+        return
+      }
+      await kettu.call('ui.focusSession', sid)
+      return
+    }
+
+    if (msg.type === 'clipboard.write') {
+      const text = typeof msg.text === 'string' ? msg.text.slice(0, 500000) : ''
+      await kettu.call('system.clipboard.write', text)
+      const notice = t(locale, '已复制到系统剪贴板', 'Copied to clipboard')
+      await kettu.call('ui.toast', notice, 'success')
+      await reply({ type: 'clipboard.done', ok: true, notice })
+      return
+    }
+
+    if (msg.type === 'export.chunk') {
+      const res = await handleExportChunk(msg, locale)
+      let recentShares = null
+      if (res.complete) {
+        const lowerName = String(msg.fileName || '').toLowerCase()
+        const fmt = lowerName.endsWith('.pdf') ? 'PDF' : 'PNG'
+        recentShares = await recordRecentShare({
+          title: msg.cardTitle || msg.fileName || 'Kettu Share',
+          fmt,
+          sessionId: msg.sessionId || null,
+          taskId: msg.taskId || null,
+          filePath: res.path,
+        })
+        const tip = res.usedFallback
+          ? t(locale, `已保存至项目目录：${res.path}`, `Saved to project: ${res.path}`)
+          : t(locale, `已导出：${res.path}`, `Exported: ${res.path}`)
+        await kettu.call('ui.toast', tip, 'success')
+      } else if (!res.ok) {
+        await kettu.call('ui.toast', res.error || 'Export failed', 'warning')
+      }
+      await reply(Object.assign({ type: 'export.result', transferId: msg.transferId, recentShares }, res))
+      return
+    }
+
+    if (msg.type === 'export.text') {
+      if (msg.hostTheme) rememberHostTheme(msg.hostTheme)
+      const fileName = sanitizeFileName(msg.fileName || 'kettu-share.html', '.html')
+      const text = typeof msg.text === 'string' ? msg.text : ''
+      const res = await writeTextFileExport(fileName, text, msg.projectKey || null, msg.sessionId || null, locale)
+      let recentShares = null
+      if (res.ok) {
+        const lowerName = fileName.toLowerCase()
+        if (lowerName.endsWith('.html')) {
+          recentShares = await recordRecentShare({
+            title: msg.cardTitle || fileName,
+            fmt: 'HTML',
+            sessionId: msg.sessionId || null,
+            taskId: msg.taskId || null,
+            filePath: res.path,
+          })
+        }
+        await kettu.call('ui.toast', t(locale, `已导出：${res.path}`, `Exported: ${res.path}`), 'success')
+      } else {
+        await kettu.call('ui.toast', res.error || 'Export failed', 'warning')
+      }
+      await reply(Object.assign({ type: 'export.textResult', requestId: msg.requestId || null, recentShares }, res))
+      return
+    }
+
+    if (msg.type === 'artifact.create') {
+      if (msg.hostTheme) rememberHostTheme(msg.hostTheme)
+      const title = String(msg.title || 'Kettu Share').slice(0, 120)
+      const html = typeof msg.html === 'string' ? msg.html : ''
+      const res = await createShareArtifact(
+        title,
+        html,
+        msg.note || 'Created by Kettu Share',
+        msg.projectKey || null,
+        msg.autoOpen !== false,
+      )
+      let recentShares = null
+      if (res.ok) {
+        recentShares = await recordRecentShare({
+          title: msg.cardTitle || title,
+          fmt: 'Artifact',
+          sessionId: msg.sessionId || null,
+          taskId: msg.taskId || null,
+          artifactId: res.artifactId || null,
+        })
+        await kettu.call('ui.toast', t(locale, '已生成 Kettu HTML Artifact', 'HTML Artifact created'), 'success')
+      } else {
+        await kettu.call('ui.toast', res.error || 'Failed to create Artifact', 'danger')
+      }
+      await reply(Object.assign({ type: 'artifact.result', requestId: msg.requestId || null, recentShares }, res))
+      return
+    }
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err)
+    console.error('ui.message error:', errMsg)
+    await reply({ type: 'error', message: errMsg })
+  }
+})

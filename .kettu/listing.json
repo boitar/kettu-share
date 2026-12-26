@@ -1,0 +1,45 @@
+{
+  "language": "en",
+  "name": "Kettu Share",
+  "description": "Turn Kettu chats into embossed cards, PNGs, and PDFs.",
+  "tags": [
+    "share",
+    "export",
+    "png",
+    "pdf",
+    "artifact",
+    "markdown",
+    "workflow",
+    "offline"
+  ],
+  "screenshots": [
+    ".kettu/screenshots/01-cover.webp",
+    ".kettu/screenshots/02-share-hub.webp",
+    ".kettu/screenshots/03-project-diff.webp",
+    ".kettu/screenshots/04-workflow-report.webp",
+    ".kettu/screenshots/05-themes.webp",
+    ".kettu/screenshots/06-blind-deboss.webp",
+    ".kettu/screenshots/07-exif-wax.webp",
+    ".kettu/screenshots/08-mobile-export.webp"
+  ],
+  "examples": {
+    "en": [
+      "Open Share from the sidebar to browse Bot chats, projects, and workflows in Share Hub.",
+      "Open a multi-step Workflow and pick All Stage Conclusions for a single executive report card.",
+      "Export a Retina PNG or continuous-page PDF with physical blind-deboss or wax-seal imprint.",
+      "On iPhone/Android, generate a Mobile PNG Artifact and long-press to save straight to Photos."
+    ],
+    "zh-CN": [
+      "从左侧栏「分享」进入分享中心，按 Bot、项目或工作流检索历史并按 Bot 管理头像；也可在消息底栏/划词浮条一键直达工作台。",
+      "在工作流会话中一键勾选「各阶段结论（工作流战报）」跨步骤生成全景战报卡。",
+      "离线导出 @2x/@3x 高清 PNG 长图或 A4 智能防劈裂 PDF，支持物理盲压钢印与 5 色火漆蜡封。",
+      "在 iPhone / Android App 中一键生成内置离线出图引擎的 HTML Artifact，长按直接存入相册。"
+    ]
+  },
+  "locales": {
+    "zh-CN": {
+      "name": "Kettu Share",
+      "description": "将 Kettu 会话与工作流制成钢印分享长图、PDF 与离线卡片。"
+    }
+  }
+}

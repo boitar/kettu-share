@@ -1,0 +1,21 @@
+{
+  "name": "kettu-share",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "homepage": "https://github.com/boitar/kettu-share#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/boitar/kettu-share.git"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "icon": "node scripts/generate-icon.mjs",
+    "check": "tsc -p jsconfig.json",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@kettuai/plugin-api": "^1.0.0",
+    "typescript": "^6.0.0"
+  }
+}

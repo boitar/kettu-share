@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kettu Share</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden">
+      <defs>
+        <symbol id="icon-chevron-left" viewBox="0 0 20 20">
+          <path d="M12.5 5 7.5 10l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-close" viewBox="0 0 20 20">
+          <path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </symbol>
+        <symbol id="icon-download" viewBox="0 0 20 20">
+          <path d="M10 3.5v9M10 12.5l-3.2-3.2M10 12.5l3.2-3.2M4 15.8h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-layers" viewBox="0 0 20 20">
+          <path d="m10 3.5 7 3.8-7 3.8-7-3.8 7-3.8ZM3 10.5l7 3.8 7-3.8M3 13.7l7 3.8 7-3.8" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-palette" viewBox="0 0 20 20">
+          <path d="M10 3a7 7 0 1 0 0 14h1.3a1.7 1.7 0 0 0 1.2-2.9 1.6 1.6 0 0 1 1.1-2.7H15A2 2 0 0 0 17 9.4 6.7 6.7 0 0 0 10 3Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+          <circle cx="6.8" cy="8.5" r="1" fill="currentColor" />
+          <circle cx="10" cy="6.6" r="1" fill="currentColor" />
+          <circle cx="13.2" cy="8.5" r="1" fill="currentColor" />
+        </symbol>
+        <symbol id="icon-window" viewBox="0 0 20 20">
+          <rect x="2.8" y="4" width="14.4" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M2.8 8h14.4" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="5.5" cy="6" r="0.7" fill="currentColor" />
+          <circle cx="7.8" cy="6" r="0.7" fill="currentColor" />
+        </symbol>
+        <symbol id="icon-cpu" viewBox="0 0 20 20">
+          <rect x="5.5" y="5.5" width="9" height="9" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.45" />
+          <path d="M8 2.8v2.7M12 2.8v2.7M8 14.5v2.7M12 14.5v2.7M2.8 8h2.7M2.8 12h2.7M14.5 8h2.7M14.5 12h2.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="icon-stamp" viewBox="0 0 20 20">
+          <path d="M7.8 4.2a2.2 2.2 0 0 1 4.4 0c0 1.3-.9 2.4-.9 3.8v1.2h2.9a1.8 1.8 0 0 1 1.8 1.8v1.5H4V11a1.8 1.8 0 0 1 1.8-1.8h2.9V8c0-1.4-.9-2.5-.9-3.8ZM4.5 15.8h11" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-image" viewBox="0 0 20 20">
+          <rect x="2.8" y="3.8" width="14.4" height="12.4" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="7.2" cy="7.8" r="1.3" fill="currentColor" />
+          <path d="m3.6 14.2 4-4 2.8 2.8 2.2-2.2 3.8 3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-pdf" viewBox="0 0 20 20">
+          <path d="M5.5 2.8h6l4 4v10.4a1.2 1.2 0 0 1-1.2 1.2H5.5a1.2 1.2 0 0 1-1.2-1.2V4a1.2 1.2 0 0 1 1.2-1.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+          <path d="M11.5 2.8v4h4M7 11.8h6M7 14.5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </symbol>
+        <symbol id="icon-artifact" viewBox="0 0 20 20">
+          <rect x="2.8" y="3.4" width="14.4" height="13.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M2.8 7.4h14.4M8.5 7.4v9.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </symbol>
+        <symbol id="icon-code" viewBox="0 0 20 20">
+          <path d="m7 6.5-3.5 3.5L7 13.5M13 6.5l3.5 3.5-3.5 3.5M11.2 4.8l-2.4 10.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-markdown" viewBox="0 0 20 20">
+          <rect x="2.4" y="4.5" width="15.2" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M5.4 12.8V7.2l2.2 2.8 2.2-2.8v5.6M13.5 7.4v5.2m0 0-1.8-1.8m1.8 1.8 1.8-1.8" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-search" viewBox="0 0 20 20">
+          <circle cx="8.8" cy="8.8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="m12.8 12.8 3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </symbol>
+        <symbol id="icon-expand" viewBox="0 0 20 20">
+          <path d="M12.5 3.5h4v4M7.5 16.5h-4v-4M16.5 3.5l-5 5M3.5 16.5l5-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-sliders" viewBox="0 0 20 20">
+          <path d="M3.5 6h3.2M10.8 6h5.7M3.5 10h8.2M15.2 10h1.3M3.5 14h4.8M12 14h4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="8.8" cy="6" r="1.9" fill="none" stroke="currentColor" stroke-width="1.45" />
+          <circle cx="13.5" cy="10" r="1.9" fill="none" stroke="currentColor" stroke-width="1.45" />
+          <circle cx="10.1" cy="14" r="1.9" fill="none" stroke="currentColor" stroke-width="1.45" />
+        </symbol>
+        <symbol id="icon-clock" viewBox="0 0 20 20">
+          <circle cx="10" cy="10" r="6.4" fill="none" stroke="currentColor" stroke-width="1.45" />
+          <path d="M10 6.5V10l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-sparkles" viewBox="0 0 20 20">
+          <path d="m10 2.8 1.6 4.4 4.4 1.6-4.4 1.6L10 14.8l-1.6-4.4L4 8.8l4.4-1.6L10 2.8ZM15.6 13.2l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-share" viewBox="0 0 20 20">
+          <path d="M10 3.2v8.6M10 3.2 6.8 6.4M10 3.2l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M4.2 10.6v4.1a2 2 0 0 0 2 2h7.6a2 2 0 0 0 2-2v-4.1" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-copy" viewBox="0 0 20 20">
+          <rect x="7" y="7" width="9.5" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M4.5 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3h7a1.5 1.5 0 0 1 1.5 1.5v.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </symbol>
+        <symbol id="icon-arrow-right" viewBox="0 0 20 20">
+          <path d="M4.5 10h11M11.2 5.8 15.5 10l-4.3 4.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+        <symbol id="icon-folder" viewBox="0 0 20 20">
+          <path d="M3 5.5A1.8 1.8 0 0 1 4.8 3.7h3.3l1.7 1.8h5.4A1.8 1.8 0 0 1 17 7.3v7.2a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 14.5V5.5Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="app-root" id="appRoot" data-screen="hub">
+      <!-- ================================================================
+           SCREEN 1: SHARE HUB (Sidebar Main Entry)
+           ================================================================ -->
+      <section class="hub-shell" id="hubShell" aria-label="Share Hub">
+        <div class="hub-stage">
+          <div class="hub-scroll">
+            <div class="hub-container">
+              <header class="hub-header">
+                <div class="hub-header-left">
+                  <h1 class="hub-title" data-i18n="hubTitle">分享</h1>
+                  <p class="hub-desc" data-i18n="hubSubtitle">选择任意 Bot 对话、项目会话或工作流，制作离线盲压钢印长图、PDF 与卡片。</p>
+                </div>
+                <div class="hub-header-actions">
+                  <button type="button" class="subtle-btn" id="hubRefreshBtn" data-i18n="refresh">刷新</button>
+                  <button type="button" class="hub-prefs-btn" id="hubPrefsToggleBtn">
+                    <svg class="ic-sm"><use href="#icon-sliders" /></svg>
+                    <span data-i18n="hubPrefsBtn">偏好与头像</span>
+                  </button>
+                </div>
+              </header>
+
+              <!-- Gentle Onboarding Banner when Default Export Folder is Unset -->
+              <div class="hub-export-dir-banner" id="hubExportDirBanner" hidden></div>
+
+              <!-- Optional Single-Line Resume Strip -->
+              <div class="hub-resume-bar" id="hubResumeBar" hidden></div>
+
+              <!-- Populated Sessions & Workflows -->
+              <div id="hubPopulatedBody">
+                <div class="hub-toolbar">
+                  <div class="hub-search-box">
+                    <svg class="ic-sm"><use href="#icon-search" /></svg>
+                    <input
+                      type="text"
+                      id="hubSearchInput"
+                      data-i18n-placeholder="hubSearchPlaceholder"
+                      placeholder="搜索会话标题、项目名、Bot 或 Git 分支…"
+                      autocomplete="off"
+                    />
+                    <button type="button" class="hub-search-clear" id="hubSearchClearBtn" hidden data-i18n-aria="hubClearSearch" aria-label="清空搜索">
+                      <svg class="ic-sm"><use href="#icon-close" /></svg>
+                    </button>
+                  </div>
+
+                  <div class="hub-filter-tabs" id="hubTypeTabs" role="tablist" data-i18n-aria="hubFilterAria" aria-label="按会话类型筛选">
+                    <button type="button" class="hub-filter-tab is-active" data-hub-filter="all" role="tab" aria-selected="true">
+                      <span data-i18n="hubFilterAll">全部</span><span class="hub-tab-count" id="hubCountAll">0</span>
+                    </button>
+                    <button type="button" class="hub-filter-tab" data-hub-filter="bot" role="tab" aria-selected="false">
+                      <span data-i18n="hubFilterBot">Bot 对话</span><span class="hub-tab-count" id="hubCountBot">0</span>
+                    </button>
+                    <button type="button" class="hub-filter-tab" data-hub-filter="project" role="tab" aria-selected="false">
+                      <span data-i18n="hubFilterProject">项目会话</span><span class="hub-tab-count" id="hubCountProject">0</span>
+                    </button>
+                    <button type="button" class="hub-filter-tab" data-hub-filter="workflow" role="tab" aria-selected="false">
+                      <span data-i18n="hubFilterWorkflow">工作流</span><span class="hub-tab-count" id="hubCountWorkflow">0</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="hub-grid" id="hubSessionGrid"></div>
+
+                <section class="hub-recent-section" id="hubRecentSection" hidden data-i18n-aria="hubRecentAria" aria-label="最近分享记录">
+                  <div class="hub-section-head">
+                    <div class="hub-section-title">
+                      <svg class="ic-sm"><use href="#icon-clock" /></svg>
+                      <span data-i18n="hubRecentTitle">最近分享</span>
+                    </div>
+                    <span class="hub-section-meta" data-i18n="hubRecentMeta">仅存轻量本地记录 · 导出后自动更新</span>
+                  </div>
+                  <div class="hub-recent-grid" id="hubRecentList"></div>
+                </section>
+              </div>
+
+              <!-- First-Run Empty State -->
+              <div class="hub-empty-stage" id="hubEmptyBody" hidden>
+                <div class="hub-empty-canvas">
+                  <div class="hub-empty-emblem" id="hubEmptyEmblem"></div>
+                  <h2 class="hub-empty-title" data-i18n="hubEmptyTitle">还没有可分享的会话</h2>
+                  <p class="hub-empty-desc" data-i18n="hubEmptyDesc">开始任意一段 Bot 对话、项目开发或工作流后，都会自动出现在这里。你也可以现在体验示例卡片，提前预览盲压钢印与信封火漆效果。</p>
+                  <div class="hub-empty-actions">
+                    <button type="button" class="btn-primary hub-empty-cta" id="hubTryDemoBtn">
+                      <svg class="ic-sm"><use href="#icon-sparkles" /></svg>
+                      <span data-i18n="hubTryDemo">体验示例卡片</span>
+                    </button>
+                    <button type="button" class="btn-secondary" id="hubEmptyPrefsBtn">
+                      <svg class="ic-sm"><use href="#icon-sliders" /></svg>
+                      <span data-i18n="hubEmptyPrefs">先配置默认样式与头像</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="hub-guide-strip">
+                  <div class="hub-guide-item">
+                    <div class="hub-guide-head">
+                      <svg class="ic-sm"><use href="#icon-share" /></svg>
+                      <span data-i18n="hubGuide1Title">消息底栏一键直达</span>
+                    </div>
+                    <p data-i18n="hubGuide1Desc">悬停任意消息点击底栏分享图标，默认勾选该条直进工作台。</p>
+                  </div>
+                  <div class="hub-guide-item">
+                    <div class="hub-guide-head">
+                      <svg class="ic-sm"><use href="#icon-copy" /></svg>
+                      <span data-i18n="hubGuide2Title">划词浮条精准摘录</span>
+                    </div>
+                    <p data-i18n="hubGuide2Desc">选中长回复中的关键一段，在划词浮条点分享，仅摘录精华成图。</p>
+                  </div>
+                  <div class="hub-guide-item">
+                    <div class="hub-guide-head">
+                      <svg class="ic-sm"><use href="#icon-layers" /></svg>
+                      <span data-i18n="hubGuide3Title">侧栏主入口集中挑选</span>
+                    </div>
+                    <p data-i18n="hubGuide3Desc">随时从左侧「分享」按 Bot、项目或工作流检索历史，跨轮自由拼装卡片。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide-Over Global Preferences & Per-Bot Avatars Drawer -->
+          <aside class="hub-prefs-drawer" id="hubPrefsDrawer" hidden data-i18n-aria="hubDrawerAria" aria-label="默认偏好与 Bot 头像管理">
+            <div class="hub-drawer-head">
+              <div>
+                <div class="hub-drawer-title" data-i18n="hubDrawerTitle">默认偏好与头像</div>
+                <div class="hub-drawer-sub" data-i18n="hubDrawerSub">无需先选会话，修改即同步到工作台</div>
+              </div>
+              <button type="button" class="icon-only-btn" id="hubPrefsCloseBtn" data-i18n-aria="close" aria-label="关闭">
+                <svg class="ic-sm"><use href="#icon-close" /></svg>
+              </button>
+            </div>
+            <div class="hub-drawer-body" id="hubPrefsDrawerBody"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SCREEN 2: SHARE STUDIO (Workbench & Side Panel)
+           ================================================================ -->
+      <section class="studio-shell" id="studioShell" data-view-mode="share-studio" aria-label="Kettu Share">
+        <!-- Left Inspector -->
+        <aside class="inspector">
+          <div class="inspector-top">
+            <div class="inspector-head">
+              <div class="inspector-heading-row">
+                <button type="button" class="back-session-btn" id="backHubBtn" data-i18n-title="backHubTitle" title="返回分享中心挑选其他会话">
+                  <svg class="ic-sm"><use href="#icon-chevron-left" /></svg>
+                  <span data-i18n="backHub">分享中心</span>
+                </button>
+                <button type="button" class="back-session-btn is-secondary-nav" id="backSessionBtn" data-i18n-title="backSessionTitle" title="返回原会话">
+                  <span data-i18n="backSessionShort">原会话 ↗</span>
+                </button>
+                <span class="inspector-badge" id="selectedCountBadge" data-i18n="loading">加载中…</span>
+              </div>
+              <button type="button" class="subtle-btn" id="refreshBtn" data-i18n="refresh" data-i18n-title="refreshTitle" title="刷新会话消息">刷新</button>
+            </div>
+
+            <div class="session-selector-bar">
+              <select class="session-select" id="sessionSelect" data-i18n-aria="selectSessionAria" aria-label="选择会话或工作流">
+                <option value="" data-i18n="loadingSessions">正在加载会话列表…</option>
+              </select>
+            </div>
+
+            <div class="inspector-tabs" role="tablist">
+              <button type="button" class="ins-tab is-active" data-tab="content" role="tab" aria-selected="true">
+                <svg class="ic-sm"><use href="#icon-layers" /></svg>
+                <span data-i18n="tabContent">内容</span>
+              </button>
+              <button type="button" class="ins-tab" data-tab="theme" role="tab" aria-selected="false">
+                <svg class="ic-sm"><use href="#icon-palette" /></svg>
+                <span data-i18n="tabTheme">主题</span>
+              </button>
+              <button type="button" class="ins-tab" data-tab="chrome" role="tab" aria-selected="false">
+                <svg class="ic-sm"><use href="#icon-window" /></svg>
+                <span data-i18n="tabChrome">窗口</span>
+              </button>
+              <button type="button" class="ins-tab" data-tab="telemetry" role="tab" aria-selected="false">
+                <svg class="ic-sm"><use href="#icon-cpu" /></svg>
+                <span data-i18n="tabTelemetry">参数</span>
+              </button>
+              <button type="button" class="ins-tab" data-tab="imprint" role="tab" aria-selected="false">
+                <svg class="ic-sm"><use href="#icon-stamp" /></svg>
+                <span data-i18n="tabImprint">印记</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="inspector-body">
+            <!-- TAB 1: CONTENT -->
+            <div class="tab-panel is-active" data-panel="content">
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="selectedScope">已选内容范围</span>
+                  <span class="group-meta" id="wordCountMeta">约 0 字</span>
+                </div>
+
+                <button type="button" class="visual-picker-launch" id="openFullPickerBtn">
+                  <div class="vpl-top">
+                    <span class="vpl-title">
+                      <svg class="ic-sm"><use href="#icon-expand" /></svg>
+                      <span data-i18n="visualPickerTitle">可视化点选会话消息</span>
+                    </span>
+                    <span class="vpl-cta" id="vplCtaLabel">进入画布 →</span>
+                  </div>
+                  <div class="vpl-sub" data-i18n="visualPickerSub">在右侧全文对话流中勾选气泡、Shift+点击连选或搜索关键词。</div>
+                </button>
+
+                <div class="pill-row" id="contentPresetRow"></div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="selectedOrder">已选顺序（点击 × 移除）</span>
+                  <button type="button" class="text-action-btn" id="clearSelectedMiniBtn" data-i18n="resetToTrigger">重置为触发条</button>
+                </div>
+                <div class="selected-pills-wrap" id="selectedPillsWrap"></div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="cardTitleExtras">卡片标题与附加信息</span>
+                </div>
+                <label class="field-stack">
+                  <span class="field-caption" data-i18n="sessionTitleLabel">会话标题</span>
+                  <input type="text" class="text-input" id="cardTitleInput" value="" maxlength="80" />
+                </label>
+                <label class="toggle-row" id="workflowRibbonToggleRow" hidden>
+                  <div>
+                    <div class="toggle-title" data-i18n="wfRibbonTitle">显示工作流阶段进度条</div>
+                    <div class="toggle-sub" data-i18n="wfRibbonSub">顶部展示各阶段状态与 Agent 徽标</div>
+                  </div>
+                  <input type="checkbox" class="switch" id="toggleWorkflowRibbon" checked />
+                </label>
+                <label class="toggle-row">
+                  <div>
+                    <div class="toggle-title" data-i18n="toolsSummaryTitle">附带工具调用摘要</div>
+                    <div class="toggle-sub" id="toggleToolsSub">展示 Read / Edit / Bash 工具轨迹</div>
+                  </div>
+                  <input type="checkbox" class="switch" id="toggleTools" />
+                </label>
+                <label class="toggle-row">
+                  <div>
+                    <div class="toggle-title" data-i18n="enableMetaTitle">启用引擎与消耗参数</div>
+                    <div class="toggle-sub" data-i18n="enableMetaSub">前往「参数」标签页细选模型/速度/货币</div>
+                  </div>
+                  <input type="checkbox" class="switch" id="toggleMeta" checked />
+                </label>
+              </div>
+            </div>
+
+            <!-- TAB 2: THEME -->
+            <div class="tab-panel" data-panel="theme">
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="colorTheme">色彩主题</span>
+                  <span class="group-meta" data-i18n="colorThemeMeta">跟随 Kettu 或 7 套预设</span>
+                </div>
+                <div class="theme-grid" id="themeGrid"></div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header"><span class="group-label" data-i18n="canvasBackdrop">外框画布背景</span></div>
+                <div class="seg-control" id="backdropControl">
+                  <button type="button" class="seg-btn" data-val="none" data-i18n="backdropNone">无外框</button>
+                  <button type="button" class="seg-btn is-active" data-val="matte" data-i18n="backdropMatte">纸感留白</button>
+                  <button type="button" class="seg-btn" data-val="ambient" data-i18n="backdropAmbient">主题柔光</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="exportWidth">导出宽度</span>
+                  <span class="group-meta" id="widthValLabel">640 px</span>
+                </div>
+                <div class="seg-control" id="widthControl">
+                  <button type="button" class="seg-btn" data-val="440" data-i18n="width440">440 手机</button>
+                  <button type="button" class="seg-btn is-active" data-val="640" data-i18n="width640">640 标准</button>
+                  <button type="button" class="seg-btn" data-val="780" data-i18n="width780">780 宽幅</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="staticOverflowTitle">静态防截断（PNG / PDF）</span>
+                  <span class="group-meta" data-i18n="staticOverflowMeta">防宽表与长代码被切</span>
+                </div>
+                <div class="sub-options">
+                  <div class="field-caption" data-i18n="wideTableHandling">宽表格处理</div>
+                  <div class="seg-control" id="tableOverflowControl">
+                    <button type="button" class="seg-btn is-active" data-val="auto-card" data-i18n="ovCardify">卡片重排</button>
+                    <button type="button" class="seg-btn" data-val="expand" data-i18n="ovExpand">自动拓宽</button>
+                    <button type="button" class="seg-btn" data-val="fit" data-i18n="ovFit">等比缩放</button>
+                  </div>
+
+                  <div class="field-caption" style="margin-top: 4px" data-i18n="longCodeHandling">长代码块处理</div>
+                  <div class="seg-control" id="codeOverflowControl">
+                    <button type="button" class="seg-btn is-active" data-val="wrap" data-i18n="ovWrap">行号折行</button>
+                    <button type="button" class="seg-btn" data-val="expand" data-i18n="ovExpand">自动拓宽</button>
+                    <button type="button" class="seg-btn" data-val="scale" data-i18n="ovScale">缩字防裁</button>
+                  </div>
+
+                  <div class="overflow-hint-note" data-i18n="overflowHintNote">
+                    PNG / PDF 预览严格无内部滚动；切到 Artifact / HTML 时自动恢复原生横向滚动与一键复制。
+                  </div>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header"><span class="group-label" data-i18n="bodyTypography">正文排版字体</span></div>
+                <div class="seg-control" id="fontControl">
+                  <button type="button" class="seg-btn is-active" data-val="sans" data-i18n="fontSans">现代无衬线</button>
+                  <button type="button" class="seg-btn" data-val="serif" data-i18n="fontSerif">书香衬线</button>
+                  <button type="button" class="seg-btn" data-val="system" data-i18n="fontSystem">系统原生</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: CHROME & IDENTITY -->
+            <div class="tab-panel" data-panel="chrome">
+              <div class="control-group">
+                <div class="group-header"><span class="group-label" data-i18n="titleBarStyle">标题栏样式</span></div>
+                <div class="choice-cards" id="titleBarControl">
+                  <button type="button" class="choice-card is-full" data-val="context">
+                    <span class="mini-chrome mini-context">
+                      <span class="mini-ctx-chip"></span>
+                      <span class="mini-ctx-branch"></span>
+                      <span class="mini-ctx-pr"></span>
+                    </span>
+                    <span class="choice-name" data-i18n="tbContext">项目 / 工作流上下文顶栏（含仓库·分支·PR）</span>
+                  </button>
+                  <button type="button" class="choice-card is-active" data-val="macos">
+                    <span class="mini-chrome mini-macos"><i></i><i></i><i></i></span>
+                    <span class="choice-name" data-i18n="tbMacos">macOS 窗口</span>
+                  </button>
+                  <button type="button" class="choice-card" data-val="qq">
+                    <span class="mini-chrome mini-qq"><span class="mini-qq-dot"></span><span class="mini-qq-line"></span></span>
+                    <span class="choice-name" data-i18n="tbQq">QQ 聊天顶栏</span>
+                  </button>
+                  <button type="button" class="choice-card" data-val="editorial">
+                    <span class="mini-chrome mini-editorial"><span class="mini-ed-line"></span></span>
+                    <span class="choice-name" data-i18n="tbEditorial">极简文档头</span>
+                  </button>
+                  <button type="button" class="choice-card" data-val="none">
+                    <span class="mini-chrome mini-none" data-i18n="tbNoneBadge">无</span>
+                    <span class="choice-name" data-i18n="tbNone">隐藏标题栏</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header"><span class="group-label" data-i18n="identityLayout">对话身份与布局</span></div>
+                <label class="toggle-row">
+                  <div>
+                    <div class="toggle-title" id="identityToggleTitle">显示发送者名称与头像</div>
+                    <div class="toggle-sub" id="identityToggleSub">展示 Bot / Agent 品牌徽标与用户昵称</div>
+                  </div>
+                  <input type="checkbox" class="switch" id="toggleIdentity" checked />
+                </label>
+
+                <div id="identitySubOptions" class="sub-options">
+                  <div class="field-caption" data-i18n="messageLayout">消息排布样式</div>
+                  <div class="seg-control" id="layoutControl">
+                    <button type="button" class="seg-btn is-active" data-val="kettu" data-i18n="layoutKettu">Kettu 富文本流</button>
+                    <button type="button" class="seg-btn" data-val="qq" data-i18n="layoutQq">类 QQ 气泡</button>
+                  </div>
+
+                  <div class="two-col-inputs">
+                    <label class="field-stack">
+                      <span class="field-caption" data-i18n="botNameLabel">Bot 名称</span>
+                      <input type="text" class="text-input" id="botNameInput" placeholder="自动识别" maxlength="24" />
+                    </label>
+                    <label class="field-stack">
+                      <span class="field-caption" data-i18n="userNameLabel">用户昵称</span>
+                      <input type="text" class="text-input" id="userNameInput" value="You" maxlength="24" />
+                    </label>
+                  </div>
+
+                  <label class="toggle-row">
+                    <div>
+                      <div class="toggle-title" data-i18n="showAvatarsTitle">显示头像</div>
+                      <div class="toggle-sub" data-i18n="showAvatarsSub">关闭后仅保留名称徽标</div>
+                    </div>
+                    <input type="checkbox" class="switch" id="toggleAvatars" checked />
+                  </label>
+
+                  <div class="field-caption" data-i18n="customAvatarCaption">自定义本地头像（自动压缩 ≤64KB 存入插件本地缓存）</div>
+                  <div class="avatar-api-note" data-i18n="avatarApiNote">
+                    提示：Kettu 插件 API 暂未开放读取 Bot 头像；上传一次后会按当前 Bot 自动记住在本地缓存中。
+                  </div>
+                  <div class="avatar-upload-row">
+                    <label class="avatar-file-label">
+                      <span data-i18n="uploadBotAvatar">上传 Bot 头像</span>
+                      <input type="file" id="botAvatarFile" accept="image/*" />
+                    </label>
+                    <button type="button" class="text-action-btn" id="clearBotAvatarBtn" data-i18n="restoreFox">恢复狐狸</button>
+                    <label class="avatar-file-label">
+                      <span data-i18n="uploadUserAvatar">上传用户头像</span>
+                      <input type="file" id="userAvatarFile" accept="image/*" />
+                    </label>
+                    <button type="button" class="text-action-btn" id="clearUserAvatarBtn" data-i18n="restoreInitial">恢复首字母</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: TELEMETRY -->
+            <div class="tab-panel" data-panel="telemetry">
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="metaPlacementTitle">参数展示位置</span>
+                  <span class="group-meta" data-i18n="metaPlacementMeta">三种排布</span>
+                </div>
+                <div class="seg-control" id="metaPlacementControl">
+                  <button type="button" class="seg-btn is-active" data-val="exif" data-i18n="placeExif">底部 EXIF</button>
+                  <button type="button" class="seg-btn" data-val="per-msg" data-i18n="placePerMsg">逐条分别</button>
+                  <button type="button" class="seg-btn" data-val="both" data-i18n="placeBoth">逐条 + 汇总</button>
+                </div>
+                <div class="placement-tip" id="placementTip"></div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="agentModelSpecs">智能体与模型规格</span>
+                  <span class="group-meta" data-i18n="omitMissing">缺失项自动省略</span>
+                </div>
+                <div class="chip-grid" id="specChips">
+                  <button type="button" class="opt-chip is-on" data-spec="showAgent" data-i18n="chipAgent">智能体</button>
+                  <button type="button" class="opt-chip is-on" data-spec="showModel" data-i18n="chipModel">模型名</button>
+                  <button type="button" class="opt-chip is-on" data-spec="showEffort" data-i18n="chipEffort">思考强度</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="group-header">
+                  <span class="group-label" data-i18n="perfTokensTitle">耗时、速度与 Token</span>
+                  <span class="group-meta" data-i18n="perfTokensMeta">来自 turnEnded 实时采样</span>
+                </div>
+                <div class="chip-grid" id="perfChips">
+                  <button type="button" class="opt-chip is-on" data-spec="showDuration" data-i18n="chipDuration">用时</button>
+                  <button type="button" class="opt-chip is-on" data-spec="showTps" data-i18n="chipTps">速度 tok/s</button>
+                  <button type="button" class="opt-chip is-on" data-spec="showTokens" data-i18n="chipTokens">Token 消耗</button>
+                </div>
+                <div id="tokenDetailWrap" class="sub-options">
+                  <div class="field-caption" data-i18n="tokenGranularity">Token 展示粒度</div>
+                  <div class="seg-control" id="tokenFormatControl">
+                    <button type="button" class="seg-btn is-active" data-val="compact" data-i18n="tokenCompact">总计 (24.8k)</button>
+                    <button type="button" class="seg-btn" data-val="split" data-i18n="tokenSplit">输入/输出 (↑ ↓)</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <label class="toggle-row">
+                  <div>
+                    <div class="toggle-title" data-i18n="showCostTitle">显示费用与等价货币</div>
+                    <div class="toggle-sub" data-i18n="showCostSub">默认仅显示美元，支持多币种折算</div>
+                  </div>
+                  <input type="checkbox" class="switch" id="toggleCost" checked />
+                </label>
+
+                <div id="costSubOptions" class="sub-options">
+                  <div class="field-caption" data-i18n="displayCurrency">显示货币</div>
+                  <div class="currency-grid" id="currencyControl"></div>
+
+                  <div id="currencyModeWrap" hidden>
+                    <div class="field-caption" style="margin-bottom: 4px" data-i18n="dualCurrencyMode">双币显示方式</div>
+                    <div class="seg-control" id="currencyModeControl">
+                      <button type="button" class="seg-btn is-active" data-val="both" data-i18n="currBoth">双币 ($ / 折算)</button>
+                      <button type="button" class="seg-btn" data-val="target" data-i18n="currTarget">仅折算</button>
+                    </div>
+                    <div class="fx-row">
+                      <span class="field-caption" data-i18n="fxLabel">参考汇率：1 USD =</span>
+                      <input type="number" step="0.01" min="0.01" class="text-input fx-input" id="fxRateInput" value="7.26" />
+                      <span class="field-caption" id="fxCode">CNY</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 5: IMPRINT -->
+            <div class="tab-panel" data-panel="imprint">
+              <div class="control-group">
+                <label class="toggle-row">
+                  <div>
+                    <div class="toggle-title" data-i18n="imprintToggleTitle">底部 Kettu 印记 Slogan</div>
+                    <div class="toggle-sub" data-i18n="imprintToggleSub">物理内凹盲压钢印 / 信封火漆蜡封</div>
+                  </div>
+                  <input type="checkbox" class="switch" id="toggleImprint" checked />
+                </label>
+              </div>
+
+              <div id="imprintSubOptions">
+                <div class="control-group">
+                  <div class="group-header">
+                    <span class="group-label" data-i18n="imprintCraftTitle">印记工艺</span>
+                    <span class="group-meta" data-i18n="imprintCraftMeta">官方无边框小狐狸</span>
+                  </div>
+                  <div class="stamp-style-grid" id="stampStyleControl">
+                    <button type="button" class="seg-btn is-active" data-val="deboss" data-i18n="stampDeboss">盲压钢印</button>
+                    <button type="button" class="seg-btn" data-val="engraved" data-i18n="stampEngraved">精细蚀刻</button>
+                    <button type="button" class="seg-btn" data-val="seal" data-i18n="stampSeal">居中压印</button>
+                    <button type="button" class="seg-btn" data-val="wax" data-i18n="stampWax">火漆蜡封</button>
+                  </div>
+                </div>
+
+                <div class="control-group" id="debossDepthGroup">
+                  <div class="group-header"><span class="group-label" data-i18n="stampDepthTitle">钢印压痕力度</span></div>
+                  <div class="seg-control" id="stampDepthControl">
+                    <button type="button" class="seg-btn" data-val="subtle" data-i18n="depthSubtle">克制浅压</button>
+                    <button type="button" class="seg-btn is-active" data-val="crisp" data-i18n="depthCrisp">标准钢印</button>
+                    <button type="button" class="seg-btn" data-val="deep" data-i18n="depthDeep">重锤深压</button>
+                  </div>
+                </div>
+
+                <div class="control-group" id="waxColorGroup" hidden>
+                  <div class="group-header">
+                    <span class="group-label" data-i18n="waxColorTitle">火漆蜡色</span>
+                    <span class="group-meta" data-i18n="waxColorMeta">5 色熔蜡质感</span>
+                  </div>
+                  <div class="wax-swatch-row" id="waxColorControl"></div>
+                </div>
+
+                <div class="control-group">
+                  <div class="group-header"><span class="group-label" data-i18n="sloganPresetsTitle">铭文预设</span></div>
+                  <div class="slogan-presets" id="sloganPresets"></div>
+                </div>
+
+                <div class="control-group">
+                  <label class="field-stack">
+                    <span class="field-caption" data-i18n="imprintMainLabel">主铭文（印记大写）</span>
+                    <input type="text" class="text-input mono-input" id="imprintTitleInput" value="SHARED VIA KETTU" maxlength="42" />
+                  </label>
+                  <label class="field-stack">
+                    <span class="field-caption" data-i18n="imprintSubLabel">副 Slogan</span>
+                    <input type="text" class="text-input" id="imprintSubInput" value="WHERE THOUGHTS BECOME ACTION" maxlength="64" />
+                  </label>
+                  <label class="toggle-row">
+                    <div>
+                      <div class="toggle-title" data-i18n="stampDateTitle">右侧加盖日期与域名戳</div>
+                      <div class="toggle-sub">YYYY.MM.DD · KETTU.SH</div>
+                    </div>
+                    <input type="checkbox" class="switch" id="toggleStampDate" checked />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky Bottom Export Dock -->
+          <div class="export-dock">
+            <div class="format-bar" id="formatBar" role="radiogroup" data-i18n-aria="exportFormatAria" aria-label="导出格式">
+              <button type="button" class="fmt-btn is-active" data-fmt="png">
+                <svg class="ic-sm"><use href="#icon-image" /></svg>
+                <span>PNG</span>
+              </button>
+              <button type="button" class="fmt-btn" data-fmt="pdf">
+                <svg class="ic-sm"><use href="#icon-pdf" /></svg>
+                <span>PDF</span>
+              </button>
+              <button type="button" class="fmt-btn" data-fmt="artifact">
+                <svg class="ic-sm"><use href="#icon-artifact" /></svg>
+                <span>Artifact</span>
+              </button>
+              <button type="button" class="fmt-btn" data-fmt="html">
+                <svg class="ic-sm"><use href="#icon-code" /></svg>
+                <span>HTML</span>
+              </button>
+              <button type="button" class="fmt-btn" data-fmt="md">
+                <svg class="ic-sm"><use href="#icon-markdown" /></svg>
+                <span>MD</span>
+              </button>
+            </div>
+            <div class="fmt-detail-row" id="fmtDetailRow"></div>
+            <div class="export-cta-row">
+              <button type="button" class="btn-secondary" id="secondaryExportBtn">复制图片</button>
+              <button type="button" class="btn-primary" id="primaryExportBtn">
+                <svg class="ic-sm"><use href="#icon-download" /></svg>
+                <span id="primaryExportLabel">导出 PNG 长图</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Preview / Visual Picker Stage -->
+        <div class="stage-column">
+          <div class="stage-toolbar">
+            <div class="stage-info">
+              <button type="button" class="subtle-btn" id="toggleInspectorBtn">收起配置</button>
+              <div class="stage-mode-switch" role="tablist">
+                <button type="button" class="stage-mode-btn is-active" data-stage-mode="preview" role="tab" aria-selected="true" data-i18n="stagePreview">
+                  卡片预览
+                </button>
+                <button type="button" class="stage-mode-btn" data-stage-mode="picker" role="tab" aria-selected="false">
+                  <span data-i18n="stagePicker">可视化选消息</span> <span class="stage-mode-count" id="pickerCountPill">0/0</span>
+                </button>
+              </div>
+              <span class="stage-dim" id="stageDimBadge">640 px</span>
+              <span class="stage-theme-name" id="stageThemeBadge">套用当前 Kettu 主题</span>
+            </div>
+            <div class="stage-zoom" id="stageZoomBar">
+              <button type="button" class="zoom-btn is-active" data-zoom="auto" data-i18n="zoomFit">适配</button>
+              <button type="button" class="zoom-btn" data-zoom="1">100%</button>
+              <button type="button" class="zoom-btn" data-zoom="0.85">85%</button>
+            </div>
+          </div>
+
+          <div class="stage-overflow-bar" id="stageOverflowBar" hidden></div>
+
+          <div class="stage-viewport" id="stageViewport">
+            <div class="stage-canvas-stack">
+              <div class="stage-neighbor-bar" id="stagePrevBar"></div>
+              <div class="stage-scale-wrap" id="stageScaleWrap">
+                <div class="export-backdrop" id="exportBackdrop" data-backdrop="matte" data-card-theme="wisteria-light">
+                  <article class="share-card" id="shareCard" data-layout="kettu" data-font="sans">
+                    <div class="card-chrome" id="cardChrome"></div>
+                    <div class="card-workflow-ribbon" id="cardWorkflowRibbon"></div>
+                    <div class="card-messages" id="cardMessages"></div>
+                    <div class="card-exif-bar" id="cardExifBar"></div>
+                    <footer class="card-imprint" id="cardImprint"></footer>
+                  </article>
+                </div>
+              </div>
+              <div class="stage-neighbor-bar" id="stageNextBar"></div>
+            </div>
+          </div>
+
+          <div class="full-picker-pane" id="fullPickerPane" hidden>
+            <div class="fp-toolbar">
+              <div class="fp-search-box">
+                <svg class="ic-sm"><use href="#icon-search" /></svg>
+                <input type="text" id="fpSearchInput" data-i18n-placeholder="fpSearchPlaceholder" placeholder="搜索全文、代码或命令（Shift+点击连续范围勾选）…" />
+              </div>
+              <div class="fp-filters" id="fpFilterBar">
+                <button type="button" class="fp-chip is-active" data-fp-filter="all" data-i18n="fpFilterAll">全部</button>
+                <button type="button" class="fp-chip" data-fp-filter="selected" data-i18n="fpFilterSelected">仅看已选</button>
+                <button type="button" class="fp-chip" data-fp-filter="assistant" data-i18n="fpFilterAssistant">仅回复</button>
+                <button type="button" class="fp-chip" data-fp-filter="rich" data-i18n="fpFilterRich">含代码/表格</button>
+              </div>
+              <div class="fp-right-actions">
+                <button type="button" class="subtle-btn" id="fpJumpTriggerBtn" data-i18n="fpJumpTrigger">定位触发处</button>
+                <button type="button" class="subtle-btn" id="fpSelectAllBtn" data-i18n="fpSelectAll">全选</button>
+                <button type="button" class="subtle-btn" id="fpClearBtn" data-i18n="fpClear">清空</button>
+                <button type="button" class="btn-primary fp-done-btn" id="fpDoneBtn" data-i18n="fpDone">选好了，去预览 →</button>
+              </div>
+            </div>
+            <div class="fp-scroll" id="fpScroll">
+              <div class="fp-list" id="fpList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <dialog class="export-dialog" id="exportDialog">
+      <div class="dialog-head">
+        <div class="dialog-title" id="dialogTitle" data-i18n="dialogDefaultTitle">导出预览</div>
+        <button type="button" class="icon-only-btn" id="dialogCloseBtn" data-i18n-aria="close" aria-label="关闭">
+          <svg class="ic-sm"><use href="#icon-close" /></svg>
+        </button>
+      </div>
+      <div class="dialog-body" id="dialogBody"></div>
+      <div class="dialog-foot">
+        <span class="dialog-hint" id="dialogHint"></span>
+        <div class="dialog-actions">
+          <button type="button" class="btn-secondary" id="dialogArtifactBtn" data-i18n="createShareArtifact" hidden>生成分享 Artifact</button>
+          <button type="button" class="btn-primary" id="dialogSaveDirBtn" data-i18n="saveToExportDir" hidden>保存到导出目录</button>
+          <button type="button" class="btn-secondary" id="dialogOkBtn" data-i18n="done">完成</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

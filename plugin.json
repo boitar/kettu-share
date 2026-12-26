@@ -1,0 +1,283 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "kettu-share",
+  "displayName": "Kettu Share",
+  "version": "0.1.1",
+  "description": "Turn Kettu chats into embossed cards, PNGs, and PDFs.",
+  "author": {
+    "name": "miyuu"
+  },
+  "homepage": "https://github.com/boitar/kettu-share#readme",
+  "repository": "https://github.com/boitar/kettu-share",
+  "license": "MIT",
+  "category": "productivity",
+  "keywords": ["share", "export", "png", "pdf", "artifact", "card", "markdown", "workflow", "offline"],
+  "locales": {
+    "en": {
+      "title": "Kettu Share",
+      "description": "Turn Kettu chats into embossed cards, PNGs, and PDFs."
+    },
+    "zh-CN": {
+      "title": "Kettu Share",
+      "description": "将 Kettu 会话与工作流制成钢印分享长图、PDF 与离线卡片。"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "title": {
+        "en": "Kettu Share",
+        "zh-CN": "Kettu Share"
+      },
+      "description": {
+        "en": "Offline rich-text share studio for Kettu chats and workflows.",
+        "zh-CN": "完全离线的 Kettu 对话与工作流钢印分享工作台。"
+      },
+      "category": "productivity",
+      "tags": ["share", "export", "png", "pdf", "artifact", "markdown", "workflow", "offline"],
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "sessions.summary",
+        "sessions.content",
+        "usage.read",
+        "workspace.read",
+        "artifacts",
+        "files.write",
+        "system.clipboard"
+      ],
+      "events": [
+        "session.turnEnded"
+      ],
+      "settings": [
+        {
+          "type": "section",
+          "title": {
+            "en": "Export & Workspace",
+            "zh-CN": "导出与打开方式"
+          }
+        },
+        {
+          "key": "exportDir",
+          "type": "folder",
+          "required": true,
+          "title": {
+            "en": "Default export folder",
+            "zh-CN": "默认导出目录"
+          },
+          "description": {
+            "en": "Recommended: choose your system Downloads folder. Exported PNG, PDF, HTML, and Markdown files are saved here.",
+            "zh-CN": "建议选择系统「下载（Downloads）」目录。导出的 PNG 长图、PDF、独立 HTML 与 Markdown 文件将自动保存到这里。"
+          }
+        },
+        {
+          "key": "openMode",
+          "type": "select",
+          "default": "studio",
+          "title": {
+            "en": "Default open layout",
+            "zh-CN": "默认打开方式"
+          },
+          "description": {
+            "en": "Open Kettu Share in a full-width studio page or the session side panel.",
+            "zh-CN": "从消息按钮或会话菜单触发时，优先在全幅工作台还是右侧边栏面板打开。"
+          },
+          "options": [
+            {
+              "value": "studio",
+              "title": {
+                "en": "Full-width Studio (Recommended)",
+                "zh-CN": "全幅工作台（推荐）"
+              }
+            },
+            {
+              "value": "pane",
+              "title": {
+                "en": "Session Side Panel",
+                "zh-CN": "会话右侧边栏面板"
+              }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "title": {
+            "en": "Default Card Style",
+            "zh-CN": "默认卡片偏好"
+          }
+        },
+        {
+          "key": "defaultCurrency",
+          "type": "select",
+          "default": "USD",
+          "title": {
+            "en": "Default cost currency",
+            "zh-CN": "默认费用货币"
+          },
+          "options": [
+            { "value": "USD", "title": { "en": "USD only ($)", "zh-CN": "仅显示美元 ($)" } },
+            { "value": "CNY", "title": { "en": "CNY (¥)", "zh-CN": "人民币 (¥)" } },
+            { "value": "JPY", "title": { "en": "JPY (¥)", "zh-CN": "日元 (¥)" } },
+            { "value": "EUR", "title": { "en": "EUR (€)", "zh-CN": "欧元 (€)" } },
+            { "value": "HKD", "title": { "en": "HKD (HK$)", "zh-CN": "港币 (HK$)" } },
+            { "value": "TWD", "title": { "en": "TWD (NT$)", "zh-CN": "新台币 (NT$)" } }
+          ]
+        },
+        {
+          "key": "defaultWidth",
+          "type": "select",
+          "default": "640",
+          "title": {
+            "en": "Default desktop card width",
+            "zh-CN": "默认桌面导出宽度"
+          },
+          "options": [
+            { "value": "440", "title": { "en": "440 px (Mobile)", "zh-CN": "440 px（手机窄屏）" } },
+            { "value": "640", "title": { "en": "640 px (Standard)", "zh-CN": "640 px（桌面标准）" } },
+            { "value": "780", "title": { "en": "780 px (Wide)", "zh-CN": "780 px（宽幅工程）" } }
+          ]
+        },
+        {
+          "key": "defaultStampStyle",
+          "type": "select",
+          "default": "deboss",
+          "title": {
+            "en": "Default bottom imprint craft",
+            "zh-CN": "默认底部印记工艺"
+          },
+          "options": [
+            { "value": "deboss", "title": { "en": "Blind Deboss Stamp", "zh-CN": "盲压钢印" } },
+            { "value": "engraved", "title": { "en": "Fine Engraved", "zh-CN": "精细蚀刻" } },
+            { "value": "seal", "title": { "en": "Centered Crest", "zh-CN": "居中压印" } },
+            { "value": "wax", "title": { "en": "Envelope Wax Seal", "zh-CN": "信封火漆蜡封" } }
+          ]
+        }
+      ],
+      "views": [
+        {
+          "id": "share-studio",
+          "kind": "custom",
+          "title": {
+            "en": "Share",
+            "zh-CN": "分享"
+          },
+          "description": {
+            "en": "Full-width conversation share studio with live preview, embossed stamps, and offline PNG/PDF/Artifact export.",
+            "zh-CN": "全幅对话分享工作台，支持盲压钢印、宽表防截断与离线 PNG/PDF/Artifact 导出。"
+          },
+          "icon": "sparkles",
+          "entry": "./sh.kettu/ui/index.html",
+          "fallback": "share-mobile"
+        },
+        {
+          "id": "share-pane",
+          "kind": "custom",
+          "title": {
+            "en": "Kettu Share",
+            "zh-CN": "分享面板"
+          },
+          "description": {
+            "en": "Side-panel share studio beside the active session.",
+            "zh-CN": "会话右侧边栏分享面板。"
+          },
+          "icon": "sparkles",
+          "pane": true,
+          "entry": "./sh.kettu/ui/index.html",
+          "fallback": "share-mobile"
+        },
+        {
+          "id": "share-mobile",
+          "kind": "page",
+          "title": {
+            "en": "Kettu Share",
+            "zh-CN": "Kettu Share 分享"
+          },
+          "description": {
+            "en": "Native share composer for mobile apps and fallback clients, generating photo-ready Artifacts, HTML, and Markdown.",
+            "zh-CN": "面向手机 App 与原生降级客户端的分享配置页，一键生成可存相册的高清出图 Artifact、独立 HTML 与 Markdown。"
+          },
+          "icon": "sparkles"
+        }
+      ],
+      "actions": [
+        {
+          "id": "open-share",
+          "title": {
+            "en": "Open Kettu Share",
+            "zh-CN": "打开 Kettu Share 分享"
+          },
+          "description": {
+            "en": "Open the Kettu Share panel for the current session.",
+            "zh-CN": "为当前会话打开 Kettu Share 分享面板。"
+          },
+          "icon": "sparkles"
+        }
+      ],
+      "slots": [
+        {
+          "slot": "sidebar.page",
+          "id": "share-workspace",
+          "title": {
+            "en": "Share",
+            "zh-CN": "分享"
+          },
+          "description": {
+            "en": "Create embossed share cards, PNGs, PDFs, and offline Artifacts from Kettu sessions.",
+            "zh-CN": "将 Kettu 会话与工作流制作成钢印分享长图、PDF 与离线 Artifact。"
+          },
+          "icon": "./sh.kettu/share.svg",
+          "view": "share-studio"
+        },
+        {
+          "slot": "message.action",
+          "id": "share-message",
+          "title": {
+            "en": "Share",
+            "zh-CN": "分享"
+          },
+          "description": {
+            "en": "Share this message or selected excerpt in Kettu Share.",
+            "zh-CN": "在 Kettu Share 中分享该条消息或划词摘录片段。"
+          },
+          "icon": "./sh.kettu/share.svg",
+          "when": {
+            "from": ["user", "agent"],
+            "on": ["message", "selection"]
+          }
+        },
+        {
+          "slot": "menu.item",
+          "id": "share-session-menu",
+          "title": {
+            "en": "Share conversation",
+            "zh-CN": "分享对话"
+          },
+          "description": {
+            "en": "Open this session in Kettu Share.",
+            "zh-CN": "在 Kettu Share 中打开并分享当前会话。"
+          },
+          "icon": "./sh.kettu/share.svg",
+          "when": {
+            "in": ["session"]
+          }
+        },
+        {
+          "slot": "export.format",
+          "id": "share-html-card",
+          "title": {
+            "en": "Kettu Share HTML Card (.html)",
+            "zh-CN": "Kettu Share 精美卡片 (.html)"
+          },
+          "description": {
+            "en": "Self-contained HTML card with Kettu blind-deboss stamp and built-in PNG generator.",
+            "zh-CN": "带 Kettu 盲压钢印与离线一键出图能力的独立 HTML 卡片。"
+          },
+          "when": {
+            "of": ["conversation"]
+          }
+        }
+      ]
+    }
+  }
+}
