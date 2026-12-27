@@ -8,7 +8,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-`Kettu Marketplace: @miyuu/kettu-share` · `v0.1.1` · `100% Offline` · `7 Minimal Permissions` · `MIT`
+`Kettu Marketplace: @miyuu/kettu-share` · `v0.1.2` · `100% Offline` · `7 Minimal Permissions` · `MIT`
 
 </div>
 
@@ -97,7 +97,7 @@ Then install the local folder into Kettu via `install_extension` (or **Marketpla
   - **PDF 1.4**: Pure-JS offline writer supporting **Continuous Long Page** (default) and **A4 Smart Multi-Page** pagination that avoids splitting lines, table rows, or short code blocks.
   - **HTML Artifact**: Includes an embedded offline PNG exporter so desktop and mobile users can inspect interactively or generate and save a Retina PNG anytime.
   - **Standalone HTML** & **Rich Markdown**.
-  - **iOS / Android Fallback (`share-mobile`)**: Native composer view with one-tap 440 px mobile PNG Artifact generation for Web Share / long-press **Save to Photos**.
+  - **iOS / Android Native Composer (`share-mobile` + `share-mobile-result`)**: Built on native `form` and `detail` views for 100% native SwiftUI interactivity on iOS — pick any Bot chat, project session, or workflow in one step to generate a 440 px mobile PNG Artifact ready for Web Share or long-press **Save to Photos**.
 
 > **About "Copy Image" & Sandbox Boundaries**: To keep Kettu Share strictly within 7 minimal permissions (zero `process.run`), image clipboard writing uses the browser `ClipboardItem` API when allowed. When Kettu's sandbox blocks direct image clipboard access, Kettu Share opens a crisp Retina PNG preview dialog with one-click **Save to Export Folder** and **Create Share Artifact** actions. We are tracking two upstream enhancements in Kettu — native image clipboard API (`KettuAI/Kettu#12260`) and Bot avatar exposure (`KettuAI/Kettu#12259`).
 
@@ -129,6 +129,7 @@ Then install the local folder into Kettu via `install_extension` (or **Marketpla
 3. **Session menu**: Choose **Share conversation** from any session's menu.
 4. **Sidebar Share Hub**: Click **Share** in Kettu's left sidebar to browse history across Bots, projects, and workflows.
 5. **Conversation export menu**: Choose **Kettu Share HTML Card (.html)** under Kettu's export formats.
+6. **iOS App**: Open any project session → tap the top bar **Panels / Tools drawer** → choose **Kettu Share** → pick any Bot chat, project session, or workflow in the native form to generate a **Mobile PNG Artifact** in one step → open the **Artifacts** tab to auto-render and save directly to Photos.
 
 ---
 

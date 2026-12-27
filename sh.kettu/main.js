@@ -2859,6 +2859,7 @@ const STORAGE_PREFS_KEY = 'prefs:v1'
 const STORAGE_TELEMETRY_KEY = 'telemetry:v1'
 const STORAGE_TRIGGER_KEY = 'lastTrigger:v1'
 const STORAGE_MOBILE_STATE_KEY = 'mobileState:v1'
+const STORAGE_MOBILE_RESULT_KEY = 'mobileLastResult:v1'
 const STORAGE_RECENT_SHARES_KEY = 'recentShares:v1'
 const STORAGE_LAST_DRAFT_KEY = 'lastDraft:v1'
 
@@ -4675,7 +4676,7 @@ async function createShareArtifact(title, html, note, projectKey, autoOpen) {
 }
 
 // ============================================================================
-// Mobile / Fallback Native Page View (`share-mobile`)
+// Mobile / iOS Native Form (`share-mobile`) & Result Detail (`share-mobile-result`)
 // ============================================================================
 
 async function loadMobileState() {
@@ -4683,8 +4684,14 @@ async function loadMobileState() {
   return saved && typeof saved === 'object' ? saved : {}
 }
 
+async function loadMobileLastResult() {
+  const saved = await kettu.call('storage.get', STORAGE_MOBILE_RESULT_KEY).catch(() => null)
+  return saved && typeof saved === 'object' ? saved : null
+}
+
 function selectMobileMessages(bundle, rangeValue, pickedIds) {
   const msgs = bundle.messages || []
+  if (msgs.length === 0) return []
   if (Array.isArray(pickedIds) && pickedIds.length > 0 && rangeValue === 'custom') {
     const set = new Set(pickedIds)
     const filtered = msgs.filter((m) => set.has(m.id))
@@ -4709,21 +4716,39 @@ function selectMobileMessages(bundle, rangeValue, pickedIds) {
     const one = msgs.find((m) => m.id === bundle.triggeredId)
     if (one) return [one]
   }
-  if (rangeValue === 'pair' && bundle.triggeredId) {
-    const trig = msgs.find((m) => m.id === bundle.triggeredId)
-    if (trig) return msgs.filter((m) => m.turn === trig.turn)
+  if (rangeValue === 'latest') {
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'assistant') return [msgs[i]]
+    }
+    return [msgs[msgs.length - 1]]
+  }
+  if (rangeValue === 'pair') {
+    const anchor =
+      (bundle.triggeredId && msgs.find((m) => m.id === bundle.triggeredId)) || msgs[msgs.length - 1]
+    if (anchor) {
+      const sameTurn = msgs.filter((m) => m.turn === anchor.turn)
+      if (sameTurn.length > 0) return sameTurn
+    }
   }
   if (rangeValue === 'wf-outputs') {
     const outs = msgs.filter((m) => m.isStepOutput)
     if (outs.length > 0) return outs
+    return selectMobileMessages(bundle, 'latest', [])
   }
   if (rangeValue === 'recent3') {
-    return msgs.slice(-6)
+    const turnOrder = []
+    for (let i = 0; i < msgs.length; i++) {
+      const tn = msgs[i].turn
+      if (turnOrder.length === 0 || turnOrder[turnOrder.length - 1] !== tn) {
+        turnOrder.push(tn)
+      }
+    }
+    const keptTurns = new Set(turnOrder.slice(-3))
+    return msgs.filter((m) => keptTurns.has(m.turn))
   }
   if (rangeValue === 'all') {
     return msgs
   }
-  // Default: bundle.defaultSelectedIds
   const defSet = new Set(bundle.defaultSelectedIds || [])
   const defMsgs = msgs.filter((m) => defSet.has(m.id))
   return defMsgs.length > 0 ? defMsgs : msgs.slice(-2)
@@ -4752,239 +4777,408 @@ async function resolveTriggerForView(params, context) {
   return { sessionId, taskId: paramTaskId, triggerText, triggerCut, hasExplicitContext }
 }
 
+function getMobileStampLabel(stampStyle, locale) {
+  const map = {
+    deboss: t(locale, '盲压钢印', 'Blind Deboss'),
+    engraved: t(locale, '精细蚀刻', 'Fine Engraved'),
+    seal: t(locale, '居中压印', 'Centered Crest'),
+    wax: t(locale, '信封火漆蜡封', 'Envelope Wax Seal'),
+    none: t(locale, '隐藏印记', 'No Imprint'),
+  }
+  return map[stampStyle] || map.deboss
+}
+
+function getMobileThemeLabel(themeId, locale) {
+  const found = THEMES.find((th) => th.id === themeId)
+  if (!found) return themeId
+  return isZh(locale) ? found.name : found.enName
+}
+
+function buildMobileTargetLabel(item, locale) {
+  if (item.kind === 'task') {
+    const prefix = t(locale, '[工作流] ', '[Workflow] ')
+    return `${prefix}${String(item.title || item.workflow || 'Workflow').slice(0, 44)}`
+  }
+  const prefix =
+    item.scenario === 'bot'
+      ? item.botName
+        ? `[Bot @${String(item.botName).slice(0, 14)}] `
+        : '[Bot] '
+      : item.scenario === 'project'
+        ? t(locale, '[项目] ', '[Project] ')
+        : t(locale, '[会话] ', '[Session] ')
+  return `${prefix}${String(item.title || 'Untitled').slice(0, 40)}`
+}
+
 async function buildMobileFallbackView(request) {
   const locale = request.locale || 'zh-CN'
-  const { prefs } = await loadPrefs()
-  const mobileState = await loadMobileState()
-  const resolved = await resolveTriggerForView(request.params, request.context)
-  const activeSessionId = (request.params && request.params.sessionId) || mobileState.sessionId || resolved.sessionId
-  const activeTaskId = (request.params && request.params.taskId) || mobileState.taskId || resolved.taskId
-  const openedWithoutContext = !resolved.hasExplicitContext && !mobileState.sessionId && !mobileState.taskId
+  const [{ prefs }, mobileState, selectors, resolved] = await Promise.all([
+    loadPrefs(),
+    loadMobileState(),
+    listRecentSelectors(),
+    resolveTriggerForView(request.params, request.context),
+  ])
 
-  const bundle = await loadConversationBundle({
-    sessionId: activeSessionId,
-    taskId: activeTaskId,
-    triggerText: resolved.triggerText,
-    triggerCut: resolved.triggerCut,
-  })
+  const recentSessions = Array.isArray(selectors.recentSessions) ? selectors.recentSessions : []
+  const recentTasks = Array.isArray(selectors.recentTasks) ? selectors.recentTasks : []
 
-  if (bundle.empty) {
+  // Build up to 50 options: latest 25 sessions + latest 10 workflows (strictly <= 50)
+  const targetOptions = [
+    ...recentSessions.slice(0, 25).map((s) => ({
+      value: `s:${s.id}`,
+      label: buildMobileTargetLabel(Object.assign({ kind: 'session' }, s), locale),
+    })),
+    ...recentTasks.slice(0, 10).map((tk) => ({
+      value: `t:${tk.id}`,
+      label: buildMobileTargetLabel(Object.assign({ kind: 'task' }, tk), locale),
+    })),
+  ]
+
+  // Determine preferred default target: explicit param/context > last remembered > latest available
+  let defaultTarget = ''
+  if (resolved.taskId) {
+    defaultTarget = `t:${resolved.taskId}`
+  } else if (resolved.sessionId) {
+    defaultTarget = `s:${resolved.sessionId}`
+  } else if (mobileState.target && targetOptions.some((o) => o.value === mobileState.target)) {
+    defaultTarget = mobileState.target
+  } else if (targetOptions.length > 0) {
+    defaultTarget = targetOptions[0].value
+  }
+
+  // If the explicitly focused session/task is outside the latest 25/10 slice, prepend it so selection is valid
+  if (defaultTarget && !targetOptions.some((o) => o.value === defaultTarget)) {
+    let fallbackLabel = t(locale, '当前会话', 'Current Session')
+    if (defaultTarget.startsWith('s:')) {
+      try {
+        const curSess = await kettu.call('sessions.get', defaultTarget.slice(2))
+        if (curSess && curSess.title) {
+          fallbackLabel = `${curSess.origin === 'bot_main' || curSess.origin === 'bot_work' ? '[Bot] ' : t(locale, '[当前] ', '[Current] ')}${String(curSess.title).slice(0, 40)}`
+        }
+      } catch (_) {}
+    } else if (defaultTarget.startsWith('t:')) {
+      fallbackLabel = `${t(locale, '[工作流] ', '[Workflow] ')}${defaultTarget.slice(2, 24)}`
+    }
+    targetOptions.unshift({ value: defaultTarget, label: fallbackLabel })
+  }
+
+  const hasTargets = targetOptions.length > 0
+  if (!hasTargets) {
+    targetOptions.push({
+      value: '__none__',
+      label: t(locale, '暂无可分享会话（请先发起一段对话）', 'No sessions yet — start a chat first'),
+    })
+    defaultTarget = '__none__'
+  }
+
+  const isDefaultWorkflow = defaultTarget.startsWith('t:')
+  const hasTriggerText = Boolean(resolved.triggerText && String(resolved.triggerText).trim())
+  const rangeOptions = [
+    ...(hasTriggerText
+      ? [
+          { value: 'snippet', label: t(locale, '当前触发片段 / 选中消息', 'Triggered message or excerpt') },
+        ]
+      : []),
+    { value: 'pair', label: t(locale, '最新一轮完整问答（推荐）', 'Latest Q&A turn (Recommended)') },
+    { value: 'latest', label: t(locale, '仅最新一条回复', 'Latest assistant reply only') },
+    { value: 'recent3', label: t(locale, '最近 3 轮对话', 'Latest 3 turns') },
+    { value: 'wf-outputs', label: t(locale, '工作流各阶段结论（战报）', 'Workflow stage conclusions (Report)') },
+    { value: 'all', label: t(locale, '全部消息', 'All messages') },
+  ]
+  const defaultRange = hasTriggerText ? 'snippet' : isDefaultWorkflow ? 'wf-outputs' : 'pair'
+
+  const concreteThemes = THEMES.filter((th) => th.id !== 'follow')
+  const preferredTheme =
+    mobileState.theme && concreteThemes.some((th) => th.id === mobileState.theme)
+      ? mobileState.theme
+      : prefs.theme && concreteThemes.some((th) => th.id === prefs.theme)
+        ? prefs.theme
+        : 'wisteria-light'
+
+  const titleBarOptions = [
+    { value: 'auto', label: t(locale, '自动匹配场景', 'Auto match scenario') },
+    { value: 'macos', label: t(locale, 'macOS 窗口', 'macOS window') },
+    { value: 'qq', label: t(locale, 'QQ 聊天顶栏', 'Chat header') },
+    { value: 'editorial', label: t(locale, '杂志极简', 'Editorial header') },
+    { value: 'none', label: t(locale, '无顶栏', 'No header') },
+  ]
+  const preferredTitleBar =
+    mobileState.titleBar && titleBarOptions.some((o) => o.value === mobileState.titleBar)
+      ? mobileState.titleBar
+      : prefs.titleBar && titleBarOptions.some((o) => o.value === prefs.titleBar)
+        ? prefs.titleBar
+        : 'auto'
+
+  const stampOptions = [
+    { value: 'deboss', label: t(locale, '盲压钢印（默认）', 'Blind Deboss (Default)') },
+    { value: 'engraved', label: t(locale, '精细蚀刻', 'Fine Engraved') },
+    { value: 'seal', label: t(locale, '居中压印', 'Centered Crest') },
+    { value: 'wax', label: t(locale, '信封火漆蜡封', 'Envelope Wax Seal') },
+    { value: 'none', label: t(locale, '隐藏印记', 'Hide Imprint') },
+  ]
+  const preferredStamp =
+    mobileState.stampStyle && stampOptions.some((o) => o.value === mobileState.stampStyle)
+      ? mobileState.stampStyle
+      : prefs.showImprint === false
+        ? 'none'
+        : prefs.stampStyle && stampOptions.some((o) => o.value === prefs.stampStyle)
+          ? prefs.stampStyle
+          : 'deboss'
+
+  const exportModeOptions = [
+    {
+      value: 'mobile-png-artifact',
+      label: t(locale, '手机高清长图 Artifact（打开一键存相册）', 'Mobile PNG Artifact (Auto-render to Save to Photos)'),
+    },
+    {
+      value: 'artifact',
+      label: t(locale, '交互式阅读卡片 Artifact（640px 宽）', 'Interactive HTML Card Artifact (640px)'),
+    },
+    {
+      value: 'html',
+      label: t(locale, '保存独立 HTML 文件到导出目录', 'Save Standalone HTML to Export Folder'),
+    },
+    {
+      value: 'markdown',
+      label: t(locale, '生成整理好的 Markdown（可直接复制）', 'Generate Clean Markdown (Copyable)'),
+    },
+  ]
+  const preferredExportMode =
+    mobileState.exportMode && exportModeOptions.some((o) => o.value === mobileState.exportMode)
+      ? mobileState.exportMode
+      : 'mobile-png-artifact'
+
+  const totalCount = recentSessions.length + recentTasks.length
+  const scope = [
+    'Kettu Share',
+    hasTargets
+      ? t(locale, `${totalCount} 个会话 / 工作流可选`, `${totalCount} sessions & workflows`)
+      : t(locale, '等待新会话', 'No sessions yet'),
+  ]
+
+  // Strictly FormViewData using ONLY choice / switch / text (100% iOS SwiftUI native Form compatible)
+  return {
+    scope,
+    fields: [
+      {
+        key: 'target',
+        type: 'choice',
+        label: t(locale, '目标会话 / 工作流', 'Session or Workflow'),
+        description: t(
+          locale,
+          '可直接选择任意 Bot 对话、项目会话或工作流，提交后一步生成。',
+          'Pick any Bot chat, project session, or workflow to export in one step.',
+        ),
+        options: targetOptions.slice(0, 50),
+        value: defaultTarget,
+      },
+      {
+        key: 'range',
+        type: 'choice',
+        label: t(locale, '分享范围', 'Message Scope'),
+        options: rangeOptions,
+        value: defaultRange,
+      },
+      {
+        key: 'theme',
+        type: 'choice',
+        label: t(locale, '卡片主题', 'Card Theme'),
+        options: concreteThemes.map((th) => ({ value: th.id, label: isZh(locale) ? th.name : th.enName })),
+        value: preferredTheme,
+      },
+      {
+        key: 'titleBar',
+        type: 'choice',
+        label: t(locale, '窗口外观', 'Header Style'),
+        options: titleBarOptions,
+        value: preferredTitleBar,
+      },
+      {
+        key: 'stampStyle',
+        type: 'choice',
+        label: t(locale, '底部印记', 'Bottom Imprint'),
+        options: stampOptions,
+        value: preferredStamp,
+      },
+      {
+        key: 'exportMode',
+        type: 'choice',
+        label: t(locale, '输出方式', 'Export Mode'),
+        description: t(
+          locale,
+          '手机端推荐「手机高清长图 Artifact」：生成后在「产物」页打开即可一键存相册。',
+          'Recommended on mobile: Mobile PNG Artifact renders a 440px Retina PNG ready to save to Photos.',
+        ),
+        options: exportModeOptions,
+        value: preferredExportMode,
+      },
+      {
+        key: 'showMeta',
+        type: 'switch',
+        label: t(locale, '显示模型、耗时与费用参数', 'Show model, duration & cost EXIF'),
+        value: prefs.showMeta !== false,
+      },
+      {
+        key: 'showTools',
+        type: 'switch',
+        label: t(locale, '附带工具调用摘要', 'Include tool call summary'),
+        value: prefs.showTools === true,
+      },
+      {
+        key: 'customTitle',
+        type: 'text',
+        label: t(locale, '自定义卡片标题（可选）', 'Custom Card Title (Optional)'),
+        placeholder: t(locale, '留空则自动使用原会话标题', 'Leave blank to use original session title'),
+        value: '',
+        maxLength: 80,
+        required: false,
+      },
+    ],
+    submit: {
+      id: 'mobile-generate',
+      label: t(locale, '生成分享卡片', 'Generate Share Card'),
+      icon: 'sparkles',
+      primary: true,
+    },
+  }
+}
+
+async function buildMobileResultView(request) {
+  const locale = request.locale || 'zh-CN'
+  const last = await loadMobileLastResult()
+  if (!last) {
     return {
-      blocks: [
+      scope: ['Kettu Share'],
+      title: t(locale, '尚未生成分享卡片', 'No Share Card Yet'),
+      subtitle: t(locale, '请返回表单选择会话并点击「生成分享卡片」。', 'Return to the form, pick a session, and tap Generate Share Card.'),
+      icon: 'sparkles',
+      body: t(
+        locale,
+        '还没有最近生成的记录。点击下方按钮返回配置表单即可一步生成。',
+        'No generated card is stored yet. Tap the button below to create one.',
+      ),
+      actions: [
         {
-          type: 'empty',
+          id: 'mobile-back-form',
+          label: t(locale, '返回生成分享卡片', 'Back to Share Form'),
           icon: 'sparkles',
-          title: t(locale, '还没有可分享的会话', 'No sessions to share yet'),
-          description: t(
-            locale,
-            '开始一段 Bot 对话、项目会话或工作流后，即可在这里生成带钢印的高清分享长图与离线卡片。',
-            'Start a Bot chat, project session, or workflow, then return here to create embossed share cards and Artifacts.',
-          ),
+          primary: true,
+          open: { view: 'share-mobile' },
         },
       ],
     }
   }
 
-  const ctx = bundle.context
-  const isWf = ctx.scenario === 'workflow'
-  const sessionOptions = [
-    ...bundle.recentSessions.slice(0, 20).map((s) => ({
-      value: `s:${s.id}`,
-      label: `${s.origin === 'bot_main' || s.origin === 'bot_work' ? 'Bot' : s.origin === 'task' ? 'Workflow' : 'Session'} · ${String(s.title).slice(0, 40)}`,
-    })),
-    ...bundle.recentTasks.slice(0, 10).map((tk) => ({
-      value: `t:${tk.id}`,
-      label: `Workflow · ${String(tk.title).slice(0, 40)}`,
-    })),
+  const mode = last.exportMode || 'mobile-png-artifact'
+  const isArtifact = mode === 'mobile-png-artifact' || mode === 'artifact'
+  const isMobilePng = mode === 'mobile-png-artifact'
+  const isMd = mode === 'markdown'
+
+  const modeBadge = isMobilePng
+    ? t(locale, '手机高清长图 Artifact', 'Mobile PNG Artifact')
+    : mode === 'artifact'
+      ? t(locale, '交互式 Artifact', 'Interactive Artifact')
+      : mode === 'html'
+        ? t(locale, '独立 HTML', 'Standalone HTML')
+        : 'Markdown'
+
+  const badges = [
+    { text: modeBadge, tone: 'success' },
+    { text: `${last.width || 440} px`, tone: 'info' },
+    { text: t(locale, `${last.messageCount || 0} 条消息`, `${last.messageCount || 0} msgs`), tone: 'neutral' },
+    { text: getMobileStampLabel(last.stampStyle, locale), tone: 'neutral' },
   ]
-  const currentTargetVal = ctx.taskId ? `t:${ctx.taskId}` : ctx.sessionId ? `s:${ctx.sessionId}` : sessionOptions[0]?.value || ''
-  if (currentTargetVal && !sessionOptions.some((o) => o.value === currentTargetVal)) {
-    sessionOptions.unshift({ value: currentTargetVal, label: String(ctx.title || 'Current').slice(0, 44) })
+
+  const fields = [
+    { label: t(locale, '产物标题', 'Card Title'), value: String(last.artifactTitle || last.cardTitle || 'Kettu Share').slice(0, 200) },
+    { label: t(locale, '所属会话', 'Source'), value: String(last.sourceLabel || last.cardTitle || '-').slice(0, 200) },
+    ...(last.artifactId
+      ? [{ label: 'Artifact ID', value: String(last.artifactId), mono: true }]
+      : last.filePath
+        ? [{ label: t(locale, '导出路径', 'Saved Path'), value: String(last.filePath).slice(0, 480), mono: true }]
+        : []),
+    {
+      label: t(locale, '主题与印记', 'Theme & Imprint'),
+      value: `${getMobileThemeLabel(last.theme, locale)} · ${getMobileStampLabel(last.stampStyle, locale)}`,
+    },
+  ]
+
+  let body = ''
+  if (isArtifact) {
+    const artName = last.artifactTitle || last.cardTitle || 'Kettu Share'
+    body = isMobilePng
+      ? t(
+          locale,
+          [
+            '### 手机端两步存入相册',
+            '',
+            `1. 返回并打开底栏或侧栏中的 **「产物（Artifacts）」** 页面，找到刚生成的 **《${artName}》**。`,
+            '2. 打开后页面会自动离线合成 440px 高清 PNG 长图；点击底部 **「系统分享 / 存相册」**，或**长按图片 → 存储到“照片”**即可直接发微信 / QQ。',
+          ].join('\n'),
+          [
+            '### Save to Photos in 2 Steps',
+            '',
+            `1. Return and open the **Artifacts** tab to find **${artName}**.`,
+            '2. Opening it automatically renders a 440px Retina PNG offline — tap **Share / Save to Photos** or **long-press the image** to save directly to Photos.',
+          ].join('\n'),
+        )
+      : t(
+          locale,
+          [
+            '### 查看与导出交互式卡片',
+            '',
+            `1. 返回并打开 **「产物（Artifacts）」** 页面，找到 **《${artName}》**。`,
+            '2. 可直接在卡片内浏览、切换主题/印记，并随时点击顶部「生成高清 PNG 长图」保存图片。',
+          ].join('\n'),
+          [
+            '### View & Export Your Interactive Card',
+            '',
+            `1. Return and open **Artifacts** to find **${artName}**.`,
+            '2. Browse interactively, adjust theme or imprint, and tap **Export Retina PNG** anytime.',
+          ].join('\n'),
+        )
+  } else if (isMd) {
+    const clipHint = last.clipboardCopied
+      ? t(
+          locale,
+          '已整理完成（同时已尝试写入主机剪贴板）。你也可以直接长按下方正文选择并复制：\n\n---\n\n',
+          'Markdown is ready (and copied to host clipboard when supported). You can also long-press to copy below:\n\n---\n\n',
+        )
+      : t(
+          locale,
+          '已整理完成，请直接长按下方正文选择并复制：\n\n---\n\n',
+          'Markdown is ready — long-press below to select and copy:\n\n---\n\n',
+        )
+    const maxMdChars = 18000
+    const rawMd = String(last.markdownText || '')
+    const clippedMd =
+      rawMd.length > maxMdChars
+        ? `${rawMd.slice(0, maxMdChars)}\n\n${t(locale, '…（内容过长已截断展示）', '…(truncated for display)')}`
+        : rawMd
+    body = `${clipHint}${clippedMd}`
+  } else {
+    body = t(
+      locale,
+      `独立离线 HTML 已保存至导出目录：\`${last.filePath || ''}\`\n\n该文件零外链、包含内置高清出图引擎，可在任意浏览器中离线打开。`,
+      `Standalone offline HTML saved to: \`${last.filePath || ''}\`\n\nSelf-contained with zero external assets and a built-in PNG exporter.`,
+    )
   }
 
-  const rangeOptions = [
-    ...(bundle.selectionSnippet
-      ? [{ value: 'snippet', label: t(locale, '所选划词片段', 'Selected text snippet') }]
-      : []),
-    { value: 'trigger', label: t(locale, '仅当前触发回复', 'Triggered reply only') },
-    { value: 'pair', label: t(locale, '当前轮完整问答', 'Current Q&A turn') },
-    ...(isWf ? [{ value: 'wf-outputs', label: t(locale, '✨ 各阶段结论（工作流战报）', '✨ All stage conclusions (Workflow report)') }] : []),
-    { value: 'recent3', label: t(locale, '最近 3 轮对话', 'Latest 3 turns') },
-    { value: 'all', label: t(locale, `全部消息 (${bundle.messages.length} 条)`, `All messages (${bundle.messages.length})`) },
-    { value: 'custom', label: t(locale, '使用下方自定义勾选', 'Use custom selection below') },
-  ]
-  const defaultRange = bundle.selectionSnippet ? 'snippet' : isWf ? 'wf-outputs' : 'pair'
-
-  const msgChoiceOptions = bundle.messages.slice(-24).map((m) => ({
-    value: m.id,
-    label: `${isWf ? `Step ${m.stepNum}` : `#${m.turn}`} · ${m.role === 'user' ? t(locale, '问', 'Q') : t(locale, '答', 'A')} · ${m.shortTitle}`,
-  }))
-
-  const scenarioLabel =
-    ctx.scenario === 'workflow'
-      ? t(locale, `工作流 · ${ctx.workflowName}`, `Workflow · ${ctx.workflowName}`)
-      : ctx.scenario === 'project'
-        ? t(locale, `项目会话 · ${ctx.projectName || ''}`, `Project · ${ctx.projectName || ''}`)
-        : t(locale, `Bot 聊天 · @${ctx.botName || 'Kettu'}`, `Bot Chat · @${ctx.botName || 'Kettu'}`)
-
   return {
-    blocks: [
+    scope: ['Kettu Share', modeBadge],
+    title: t(locale, '分享卡片已就绪', 'Share Card Ready'),
+    subtitle: String(last.cardTitle || 'Kettu Share').slice(0, 120),
+    icon: 'check',
+    badges,
+    fields,
+    body: body.slice(0, 19800),
+    actions: [
       {
-        type: 'heading',
-        level: 1,
+        id: 'mobile-back-form',
+        label: t(locale, '继续制作新卡片', 'Create Another Card'),
         icon: 'sparkles',
-        text: 'Kettu Share',
-        description: openedWithoutContext
-          ? t(
-              locale,
-              '从侧边栏进入：请先在下方选择要分享的会话或工作流（可点「切换所选会话」加载完整消息列表），再一键生成高清长图。',
-              'Opened from sidebar: pick any session or workflow below (tap Load Selected Session to inspect its turns), then generate a Retina PNG Artifact.',
-            )
-          : t(
-              locale,
-              '手机端一键生成内置离线出图引擎的 HTML Artifact，打开后自动合成高清长图并支持长按存入相册。',
-              'Generate an offline Artifact with built-in Retina PNG exporter — ready to save to Photos on iOS & Android.',
-            ),
-      },
-      {
-        type: 'fields',
-        title: t(locale, '当前会话摘要', 'Session Summary'),
-        items: [
-          { label: t(locale, '场景类型', 'Scenario'), value: scenarioLabel, tone: 'info' },
-          { label: t(locale, '会话标题', 'Title'), value: ctx.title || 'Kettu Share' },
-          {
-            label: t(locale, '消息数量', 'Messages'),
-            value: `${bundle.messages.length} ${t(locale, '条', 'messages')}`,
-          },
-          ...(ctx.branch ? [{ label: t(locale, 'Git 分支', 'Branch'), value: ctx.branch, mono: true }] : []),
-        ],
-      },
-      {
-        type: 'form',
-        id: 'mobile-share-form',
-        title: t(locale, '分享卡片配置', 'Share Card Settings'),
-        fields: [
-          {
-            key: 'target',
-            type: 'choice',
-            label: t(locale, '选择会话 / 工作流', 'Session or Workflow'),
-            options: sessionOptions.slice(0, 50),
-            value: currentTargetVal,
-          },
-          {
-            key: 'title',
-            type: 'text',
-            label: t(locale, '卡片标题', 'Card Title'),
-            value: ctx.title || 'Kettu Share',
-            maxLength: 80,
-          },
-          {
-            key: 'range',
-            type: 'choice',
-            label: t(locale, '消息范围', 'Message Scope'),
-            options: rangeOptions,
-            value: defaultRange,
-          },
-          {
-            key: 'pickedIds',
-            type: 'choices',
-            label: t(locale, '自选消息 / 工作流阶段（当上方选“自定义勾选”时生效）', 'Pick specific messages (with Custom scope)'),
-            options: msgChoiceOptions,
-            value: bundle.defaultSelectedIds.filter((id) => msgChoiceOptions.some((o) => o.value === id)),
-          },
-          {
-            key: 'theme',
-            type: 'choice',
-            label: t(locale, '卡片主题', 'Theme'),
-            options: THEMES.map((th) => ({ value: th.id, label: isZh(locale) ? th.name : th.enName })),
-            value: prefs.theme || 'follow',
-          },
-          {
-            key: 'width',
-            type: 'choice',
-            label: t(locale, '卡片宽度（手机推荐 440px）', 'Card Width (440px recommended for mobile)'),
-            options: [
-              { value: '440', label: t(locale, '440 px（手机推荐）', '440 px (Mobile)') },
-              { value: '640', label: t(locale, '640 px（桌面标准）', '640 px (Desktop)') },
-              { value: '780', label: t(locale, '780 px（宽幅工程）', '780 px (Wide)') },
-            ],
-            value: '440',
-          },
-          {
-            key: 'titleBar',
-            type: 'choice',
-            label: t(locale, '顶栏样式', 'Title Bar'),
-            options: [
-              { value: 'auto', label: t(locale, '自动匹配场景', 'Auto match scenario') },
-              { value: 'context', label: t(locale, '项目 / 工作流上下文顶栏', 'Context header') },
-              { value: 'macos', label: t(locale, 'macOS 窗口', 'macOS window') },
-              { value: 'qq', label: t(locale, 'QQ 聊天顶栏', 'Chat header') },
-              { value: 'editorial', label: t(locale, '极简文档头', 'Editorial header') },
-              { value: 'none', label: t(locale, '隐藏顶栏', 'None') },
-            ],
-            value: prefs.titleBar || 'auto',
-          },
-          {
-            key: 'stampStyle',
-            type: 'choice',
-            label: t(locale, '底部印记工艺', 'Bottom Imprint'),
-            options: [
-              { value: 'deboss', label: t(locale, '盲压钢印（默认）', 'Blind Deboss (Default)') },
-              { value: 'engraved', label: t(locale, '精细蚀刻', 'Fine Engraved') },
-              { value: 'seal', label: t(locale, '居中压印', 'Centered Crest') },
-              { value: 'wax', label: t(locale, '信封火漆蜡封', 'Envelope Wax Seal') },
-              { value: 'none', label: t(locale, '关闭印记', 'Off') },
-            ],
-            value: prefs.showImprint === false ? 'none' : prefs.stampStyle || 'deboss',
-          },
-          {
-            key: 'currency',
-            type: 'choice',
-            label: t(locale, '费用货币', 'Cost Currency'),
-            options: CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} ${isZh(locale) ? c.name : c.enName}` })),
-            value: prefs.currency || 'USD',
-          },
-          {
-            key: 'showTools',
-            type: 'switch',
-            label: t(locale, '附带工具调用轨迹', 'Include tool call trace'),
-            value: ctx.defaultShowTools === true,
-          },
-          {
-            key: 'showMeta',
-            type: 'switch',
-            label: t(locale, '显示引擎规格与消耗 EXIF', 'Show model & usage EXIF'),
-            value: prefs.showMeta !== false,
-          },
-        ],
-        submit: {
-          id: 'mobile-png-artifact',
-          label: t(locale, '📸 生成手机高清长图（Artifact 内一键存相册）', '📸 Generate Mobile PNG Artifact (Save to Photos)'),
-          icon: 'sparkles',
-          primary: true,
-        },
-        actions: [
-          {
-            id: 'mobile-read-artifact',
-            label: t(locale, '生成交互式阅读 Artifact', 'Interactive HTML Artifact'),
-            icon: 'file',
-          },
-          {
-            id: 'mobile-export-html',
-            label: t(locale, '导出独立 HTML', 'Export Standalone HTML'),
-            icon: 'code',
-          },
-          {
-            id: 'mobile-copy-md',
-            label: t(locale, '复制 Markdown', 'Copy Markdown'),
-            icon: 'check',
-          },
-          {
-            id: 'mobile-switch-target',
-            label: t(locale, '切换所选会话', 'Load Selected Session'),
-            icon: 'reload',
-          },
-        ],
+        primary: true,
+        open: { view: 'share-mobile' },
       },
     ],
   }
@@ -4992,54 +5186,97 @@ async function buildMobileFallbackView(request) {
 
 async function handleMobileAction(request) {
   const locale = request.locale || 'zh-CN'
+  if (request.action === 'mobile-back-form') {
+    return { open: { view: 'share-mobile' } }
+  }
+
   const values = request.values || {}
-  const targetVal = String(values.target || '')
+  const targetVal = String(values.target || '').trim()
   let sessionId = null
   let taskId = null
+  if (targetVal === '__none__') {
+    return { error: t(locale, '当前还没有可分享的会话，请先发起一段对话后再试。', 'No sessions available yet — start a conversation first.') }
+  }
   if (targetVal.startsWith('t:')) taskId = targetVal.slice(2)
   else if (targetVal.startsWith('s:')) sessionId = targetVal.slice(2)
 
-  if (request.action === 'mobile-switch-target') {
-    await kettu.call('storage.set', STORAGE_MOBILE_STATE_KEY, { sessionId, taskId })
-    await kettu.call('views.refresh', { view: 'share-mobile' })
-    return { notice: t(locale, '已切换到所选会话', 'Switched session') }
+  // Map legacy action names gracefully if invoked directly, otherwise use values.exportMode
+  let exportMode = String(values.exportMode || '').trim()
+  if (!exportMode) {
+    if (request.action === 'mobile-read-artifact') exportMode = 'artifact'
+    else if (request.action === 'mobile-export-html') exportMode = 'html'
+    else if (request.action === 'mobile-copy-md') exportMode = 'markdown'
+    else exportMode = 'mobile-png-artifact'
+  }
+  if (!['mobile-png-artifact', 'artifact', 'html', 'markdown'].includes(exportMode)) {
+    return { error: t(locale, `不支持的输出方式：${exportMode}`, `Unsupported export mode: ${exportMode}`) }
   }
 
   const { prefs } = await loadPrefs()
   const resolved = await resolveTriggerForView(request.params, request.context)
+  const effectiveSessionId = sessionId || (!taskId ? resolved.sessionId : null)
+  const effectiveTaskId = taskId || (!sessionId ? resolved.taskId : null)
+
   const bundle = await loadConversationBundle({
-    sessionId: sessionId || resolved.sessionId,
-    taskId: taskId || resolved.taskId,
+    sessionId: effectiveSessionId,
+    taskId: effectiveTaskId,
     triggerText: resolved.triggerText,
     triggerCut: resolved.triggerCut,
   })
-  if (bundle.empty) {
-    return { error: t(locale, '当前没有可导出的会话消息', 'No session messages available to export') }
+  if (bundle.empty || !Array.isArray(bundle.messages) || bundle.messages.length === 0) {
+    return { error: t(locale, '所选会话暂无可导出的消息内容。', 'The selected session has no messages to export.') }
   }
 
   const hostMode = (await kettu.call('app.colorMode').catch(() => 'light')) || 'light'
-  const stampChoice = String(values.stampStyle || prefs.stampStyle || 'deboss')
+  const themeChoice = String(values.theme || (prefs.theme === 'follow' ? 'wisteria-light' : prefs.theme) || 'wisteria-light')
+  const titleBarChoice = String(values.titleBar || prefs.titleBar || 'auto')
+  const stampChoice = String(values.stampStyle || (prefs.showImprint === false ? 'none' : prefs.stampStyle) || 'deboss')
+  const showMeta = values.showMeta === undefined ? prefs.showMeta !== false : Boolean(values.showMeta)
+  const showTools = values.showTools === undefined ? prefs.showTools === true : Boolean(values.showTools)
+  const cardWidth = exportMode === 'mobile-png-artifact' ? 440 : 640
+
+  // Remember mobile choices for the next visit
+  await kettu
+    .call('storage.set', STORAGE_MOBILE_STATE_KEY, {
+      target: targetVal || (bundle.context.taskId ? `t:${bundle.context.taskId}` : bundle.context.sessionId ? `s:${bundle.context.sessionId}` : ''),
+      sessionId: bundle.context.sessionId || null,
+      taskId: bundle.context.taskId || null,
+      theme: themeChoice,
+      titleBar: titleBarChoice,
+      stampStyle: stampChoice,
+      exportMode,
+    })
+    .catch(() => {})
+
   const resolvedBotAvatar = resolveBotAvatarDataUrl(bundle.context, prefs)
   const cardPrefs = Object.assign({}, prefs, {
-    theme: String(values.theme || prefs.theme || 'follow'),
-    width: Number(values.width || 440) || 440,
-    titleBar: String(values.titleBar || prefs.titleBar || 'auto'),
+    theme: themeChoice,
+    width: cardWidth,
+    titleBar: titleBarChoice,
     stampStyle: stampChoice === 'none' ? 'deboss' : stampChoice,
     showImprint: stampChoice !== 'none',
-    currency: String(values.currency || prefs.currency || 'USD'),
-    showTools: values.showTools === true,
-    showMeta: values.showMeta !== false,
+    showTools,
+    showMeta,
     botAvatarDataUrl: resolvedBotAvatar,
     tableOverflow: 'auto-card',
     codeOverflow: 'wrap',
   })
 
-  const chosenMessages = selectMobileMessages(
-    bundle,
-    String(values.range || 'pair'),
-    Array.isArray(values.pickedIds) ? values.pickedIds : [],
-  )
-  const cardTitle = String(values.title || bundle.context.title || 'Kettu Share').trim()
+  const rangeChoice = String(values.range || (bundle.selectionSnippet ? 'snippet' : bundle.context.scenario === 'workflow' ? 'wf-outputs' : 'pair'))
+  const chosenMessages = selectMobileMessages(bundle, rangeChoice, [])
+  if (chosenMessages.length === 0) {
+    return { error: t(locale, '当前范围未匹配到消息，请换一个分享范围重试。', 'No messages matched the chosen scope.') }
+  }
+
+  const customTitle = String(values.customTitle || values.title || '').trim()
+  const cardTitle = (customTitle || bundle.context.title || 'Kettu Share').slice(0, 80)
+  const sourceLabel =
+    bundle.context.scenario === 'workflow'
+      ? `${t(locale, '工作流', 'Workflow')} · ${bundle.context.workflowName || bundle.context.title || ''}`
+      : bundle.context.scenario === 'project'
+        ? `${t(locale, '项目', 'Project')} · ${bundle.context.projectName || bundle.context.title || ''}`
+        : `Bot · @${bundle.context.botName || 'Kettu'}`
+
   const payload = {
     locale,
     title: cardTitle,
@@ -5047,20 +5284,43 @@ async function handleMobileAction(request) {
     messages: chosenMessages,
     prefs: cardPrefs,
     hostMode,
-    staticExport: true,
-    autoExportPng: request.action === 'mobile-png-artifact',
+    hostTheme: lastKnownHostTheme,
+    staticExport: exportMode === 'mobile-png-artifact',
+    autoExportPng: exportMode === 'mobile-png-artifact',
   }
 
-  if (request.action === 'mobile-copy-md') {
+  const resultId = `mr-${Date.now()}`
+
+  if (exportMode === 'markdown') {
     const md = buildMarkdownExport(payload)
-    await kettu.call('system.clipboard.write', md.slice(0, 500000))
-    return { notice: t(locale, `已复制 ${chosenMessages.length} 条消息的 Markdown 到剪贴板`, 'Copied Markdown to clipboard') }
+    let clipboardCopied = false
+    try {
+      await kettu.call('system.clipboard.write', md.slice(0, 500000))
+      clipboardCopied = true
+    } catch (_) {
+      clipboardCopied = false
+    }
+    await kettu.call('storage.set', STORAGE_MOBILE_RESULT_KEY, {
+      id: resultId,
+      at: Date.now(),
+      exportMode,
+      cardTitle,
+      sourceLabel,
+      width: cardWidth,
+      theme: themeChoice,
+      stampStyle: stampChoice,
+      messageCount: chosenMessages.length,
+      clipboardCopied,
+      markdownText: md.slice(0, 18500),
+    })
+    return {
+      notice: t(locale, `已生成 ${chosenMessages.length} 条消息的 Markdown`, `Markdown ready (${chosenMessages.length} messages)`),
+      open: { view: 'share-mobile-result', params: { id: resultId } },
+    }
   }
 
-  if (request.action === 'mobile-export-html') {
-    const html = buildStandaloneArtifactHtml(
-      Object.assign({}, payload, { hostTheme: lastKnownHostTheme, autoExportPng: false }),
-    )
+  if (exportMode === 'html') {
+    const html = buildStandaloneArtifactHtml(Object.assign({}, payload, { autoExportPng: false }))
     const fileName = sanitizeFileName(`kettu-share-${cardTitle.slice(0, 24)}.html`, '.html')
     const saved = await writeTextFileExport(fileName, html, bundle.context.projectKey, bundle.context.sessionId, locale)
     if (!saved.ok) return { error: saved.error }
@@ -5071,41 +5331,76 @@ async function handleMobileAction(request) {
       taskId: bundle.context.taskId || null,
       filePath: saved.path,
     })
-    return { notice: t(locale, `已保存离线 HTML：${saved.path}`, `Saved offline HTML: ${saved.path}`) }
-  }
-
-  if (request.action === 'mobile-png-artifact' || request.action === 'mobile-read-artifact') {
-    const html = buildStandaloneArtifactHtml(Object.assign({}, payload, { hostTheme: lastKnownHostTheme }))
-    const artTitle =
-      request.action === 'mobile-png-artifact'
-        ? t(locale, `${cardTitle}（长图出图页）`, `${cardTitle} (PNG Exporter)`)
-        : t(locale, `${cardTitle}（分享卡片）`, `${cardTitle} (Share Card)`)
-    const created = await createShareArtifact(
-      artTitle,
-      html,
-      request.action === 'mobile-png-artifact'
-        ? 'Kettu Share mobile PNG exporter Artifact'
-        : 'Kettu Share interactive HTML Artifact',
-      bundle.context.projectKey,
-      true,
-    )
-    if (!created.ok) return { error: created.error }
-    await recordRecentShare({
-      title: cardTitle,
-      fmt: 'Artifact',
-      sessionId: bundle.context.sessionId || null,
-      taskId: bundle.context.taskId || null,
-      artifactId: created.artifactId || null,
+    await kettu.call('storage.set', STORAGE_MOBILE_RESULT_KEY, {
+      id: resultId,
+      at: Date.now(),
+      exportMode,
+      cardTitle,
+      sourceLabel,
+      width: cardWidth,
+      theme: themeChoice,
+      stampStyle: stampChoice,
+      messageCount: chosenMessages.length,
+      filePath: saved.path,
     })
     return {
-      notice:
-        request.action === 'mobile-png-artifact'
-          ? t(locale, '已生成手机出图 Artifact！打开后自动合成高清 PNG，长按即可存相册。', 'PNG Artifact created! Open it to auto-render and save to Photos.')
-          : t(locale, '已生成交互式分享 Artifact', 'Interactive share Artifact created'),
+      notice: t(locale, `已保存离线 HTML：${saved.path}`, `Saved offline HTML: ${saved.path}`),
+      open: { view: 'share-mobile-result', params: { id: resultId } },
     }
   }
 
-  return { error: t(locale, `未知操作：${request.action}`, `Unknown action: ${request.action}`) }
+  // Artifact mode (`mobile-png-artifact` or `artifact`)
+  const html = buildStandaloneArtifactHtml(payload)
+  const artTitle =
+    exportMode === 'mobile-png-artifact'
+      ? t(locale, `${cardTitle}（长图出图页）`, `${cardTitle} (PNG Exporter)`)
+      : t(locale, `${cardTitle}（分享卡片）`, `${cardTitle} (Share Card)`)
+  const created = await createShareArtifact(
+    artTitle,
+    html,
+    exportMode === 'mobile-png-artifact'
+      ? 'Kettu Share mobile PNG exporter Artifact'
+      : 'Kettu Share interactive HTML Artifact',
+    bundle.context.projectKey,
+    false,
+  )
+  if (!created.ok) return { error: created.error }
+
+  // Best-effort open on desktop without ever failing mobile clients
+  if (created.artifactId) {
+    try {
+      await kettu.call('ui.openArtifact', created.artifactId)
+    } catch (_) {}
+  }
+
+  await recordRecentShare({
+    title: cardTitle,
+    fmt: 'Artifact',
+    sessionId: bundle.context.sessionId || null,
+    taskId: bundle.context.taskId || null,
+    artifactId: created.artifactId || null,
+  })
+  await kettu.call('storage.set', STORAGE_MOBILE_RESULT_KEY, {
+    id: resultId,
+    at: Date.now(),
+    exportMode,
+    cardTitle,
+    artifactTitle: artTitle,
+    artifactId: created.artifactId || null,
+    sourceLabel,
+    width: cardWidth,
+    theme: themeChoice,
+    stampStyle: stampChoice,
+    messageCount: chosenMessages.length,
+  })
+
+  return {
+    notice:
+      exportMode === 'mobile-png-artifact'
+        ? t(locale, '已生成手机出图 Artifact！前往「产物」页打开即可一键存相册。', 'Mobile PNG Artifact ready! Open it in Artifacts to save to Photos.')
+        : t(locale, '已生成交互式分享卡片 Artifact', 'Interactive share card Artifact ready'),
+    open: { view: 'share-mobile-result', params: { id: resultId } },
+  }
 }
 
 // ============================================================================
@@ -5193,13 +5488,14 @@ kettu.on('slot.export', async (req) => {
 })
 
 kettu.on('view.data', async (req) => {
-  if (req.view !== 'share-mobile') return
-  return buildMobileFallbackView(req)
+  if (req.view === 'share-mobile') return buildMobileFallbackView(req)
+  if (req.view === 'share-mobile-result') return buildMobileResultView(req)
 })
 
 kettu.on('view.action', async (req) => {
-  if (req.view !== 'share-mobile') return
-  return handleMobileAction(req)
+  if (req.view === 'share-mobile' || req.view === 'share-mobile-result') {
+    return handleMobileAction(req)
+  }
 })
 
 kettu.on('settings.changed', async ({ key, value }) => {

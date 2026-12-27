@@ -478,17 +478,36 @@ test('handles chunked files.write idempotently, fallback directory, slot.run, an
 })
 
 // ============================================================================
-// 7. Mobile Fallback View (`share-mobile`) view.data & view.action
+// 7. iOS Native Mobile Form (`share-mobile`) & Result Detail (`share-mobile-result`)
 // ============================================================================
 
-test('share-mobile fallback renders 440px form and generates mobile PNG Artifact + clipboard MD', async () => {
-  const sess = makeSession({ id: 'mob-1', title: '手机端测试会话' })
+test('share-mobile returns strict iOS FormViewData and mobile-generate transitions to share-mobile-result DetailViewData', async () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, 'plugin.json'), 'utf8'))
+  assert.equal(manifest.version, '0.1.2')
+  assert.equal(manifest.extensions['sh.kettu'].permissions.length, 7, 'must keep strictly 7 minimal permissions')
+  const mobileView = manifest.extensions['sh.kettu'].views.find((v) => v.id === 'share-mobile')
+  const resultView = manifest.extensions['sh.kettu'].views.find((v) => v.id === 'share-mobile-result')
+  assert.equal(mobileView && mobileView.kind, 'form', 'share-mobile must be kind: "form" for iOS native Form')
+  assert.equal(resultView && resultView.kind, 'detail', 'share-mobile-result must be kind: "detail"')
+  assert.ok(!resultView.pane, 'share-mobile-result must not set pane: true')
+
+  const sess1 = makeSession({ id: 'mob-1', title: '手机端测试会话' })
+  const sess2 = makeSession({
+    id: 'mob-bot-1',
+    origin: 'bot_main',
+    title: 'Bot 对话测试',
+    project: '/Users/demo/Library/Application Support/Kettu/bots/bot-demo-0001/workspace',
+    projectKey: null,
+    projectName: null,
+  })
   const plugin = loadPlugin(PLUGIN_DIR, {
-    sessions: [sess],
+    sessions: [sess1, sess2],
     turns: {
       'mob-1': [{ number: 1, agent: 'antigravity', user: '帮我整理清单', assistant: '1. 第一项\n2. 第二项' }],
+      'mob-bot-1': [{ number: 1, agent: 'antigravity', user: '今天天气如何', assistant: '晴朗微风，适合出门。' }],
     },
     workspace: {
+      bots: [{ id: 'bot-demo-0001', name: 'null', handle: 'null', agent: 'antigravity', state: 'idle', unread: false, working: 0, needsUser: 0, sessionId: 'mob-bot-1' }],
       projects: [{ projectKey: 'github.com/example/demo', projectName: 'demo', missing: false, pinned: false, archived: false, lastActivityAt: 1000 }],
     },
     toolsCall: (call) => {
@@ -499,50 +518,91 @@ test('share-mobile fallback renders 440px form and generates mobile PNG Artifact
     },
   })
 
-  const page = await plugin.hook('view.data', { view: 'share-mobile', params: { sessionId: 'mob-1' }, locale: 'zh-CN' })
-  assert.ok(Array.isArray(page.blocks))
-  const formBlock = page.blocks.find((b) => b.type === 'form')
-  assert.ok(formBlock, 'share-mobile must include a form block')
-  assert.equal(formBlock.submit.id, 'mobile-png-artifact')
-  const widthField = formBlock.fields.find((f) => f.key === 'width')
-  assert.equal(widthField.value, '440', 'mobile Artifact default width must be 440px')
+  // 1. view.data for share-mobile MUST be strict FormViewData (only choice / switch / text, no blocks/choices/number, no submit.open)
+  const form = await plugin.hook('view.data', { view: 'share-mobile', params: { sessionId: 'mob-1' }, locale: 'zh-CN' })
+  assert.equal(form.blocks, undefined, 'FormViewData must NOT return page blocks')
+  assert.ok(Array.isArray(form.fields) && form.fields.length === 9, 'must return 9 native form fields')
+  for (const field of form.fields) {
+    assert.ok(
+      field.type === 'choice' || field.type === 'switch' || field.type === 'text',
+      `field ${field.key} has iOS-incompatible type: ${field.type}`,
+    )
+    if (field.type === 'choice') {
+      assert.ok(Array.isArray(field.options) && field.options.length > 0 && field.options.length <= 50)
+    }
+  }
+  assert.equal(form.submit.id, 'mobile-generate')
+  assert.equal(form.submit.open, undefined, 'submit button must NOT carry open field')
+  assert.equal(form.fields.find((f) => f.key === 'target').value, 's:mob-1')
+  assert.equal(form.fields.find((f) => f.key === 'exportMode').value, 'mobile-png-artifact')
 
-  // Primary CTA: Generate Mobile PNG Artifact (autoExportPng: true) & open it
+  // 2. One-step mobile-generate (mobile-png-artifact) on ANOTHER target (mob-bot-1) without prior switch step
   const actRes = await plugin.hook('view.action', {
     view: 'share-mobile',
-    action: 'mobile-png-artifact',
+    action: 'mobile-generate',
+    params: { sessionId: 'mob-1' },
+    locale: 'zh-CN',
+    values: {
+      target: 's:mob-bot-1',
+      range: 'pair',
+      theme: 'wisteria-light',
+      titleBar: 'macos',
+      stampStyle: 'deboss',
+      exportMode: 'mobile-png-artifact',
+      showMeta: true,
+      showTools: false,
+      customTitle: '',
+    },
+  })
+  assert.ok(actRes.notice, 'mobile-generate should return notice')
+  assert.equal(actRes.open && actRes.open.view, 'share-mobile-result', 'must navigate to share-mobile-result detail view')
+  assert.ok(actRes.open.params && actRes.open.params.id)
+  assert.equal(plugin.toolCalls.length, 1)
+  assert.equal(plugin.toolCalls[0].name, 'create_artifact')
+  assert.ok(plugin.toolCalls[0].input.html.includes('"autoExportPng":true'))
+  assert.ok(plugin.toolCalls[0].input.html.includes('"width":440'))
+  assert.ok(plugin.toolCalls[0].input.html.includes('晴朗微风，适合出门。'))
+
+  // 3. view.data for share-mobile-result returns valid DetailViewData with 2-step save-to-Photos guide
+  const artDetail = await plugin.hook('view.data', {
+    view: 'share-mobile-result',
+    params: actRes.open.params,
+    locale: 'zh-CN',
+  })
+  assert.ok(artDetail.title && artDetail.subtitle)
+  assert.ok(Array.isArray(artDetail.badges) && artDetail.badges.length >= 3)
+  assert.ok(Array.isArray(artDetail.fields) && artDetail.fields.some((f) => f.value === 'art_01MOBILETEST99'))
+  assert.ok(artDetail.body.includes('产物（Artifacts）') && artDetail.body.includes('照片'))
+  assert.ok(Array.isArray(artDetail.actions) && artDetail.actions.length <= 2)
+  assert.equal(artDetail.actions[0].open && artDetail.actions[0].open.view, 'share-mobile')
+
+  // 4. Markdown mode: copies to host clipboard AND exposes copyable Markdown directly in share-mobile-result body
+  const mdRes = await plugin.hook('view.action', {
+    view: 'share-mobile',
+    action: 'mobile-generate',
     params: { sessionId: 'mob-1' },
     locale: 'zh-CN',
     values: {
       target: 's:mob-1',
-      title: '手机端测试会话',
       range: 'pair',
-      theme: 'wisteria-light',
-      width: '440',
-      titleBar: 'macos',
-      stampStyle: 'deboss',
-      currency: 'USD',
-      showTools: false,
-      showMeta: true,
+      exportMode: 'markdown',
+      customTitle: '手机端整理清单',
     },
   })
-  assert.ok(actRes.notice, 'mobile-png-artifact should return notice')
-  assert.equal(plugin.toolCalls.length, 1)
-  assert.equal(plugin.toolCalls[0].name, 'create_artifact')
-  assert.ok(plugin.toolCalls[0].input.html.includes('"autoExportPng":true'))
-  assert.ok(plugin.opened.some((o) => o.kind === 'artifact' && o.id === 'art_01MOBILETEST99'))
-
-  // Secondary CTA: Copy Markdown
-  const mdRes = await plugin.hook('view.action', {
-    view: 'share-mobile',
-    action: 'mobile-copy-md',
-    params: { sessionId: 'mob-1' },
-    locale: 'zh-CN',
-    values: { target: 's:mob-1', title: '手机端测试会话', range: 'pair' },
-  })
   assert.ok(mdRes.notice)
+  assert.equal(mdRes.open && mdRes.open.view, 'share-mobile-result')
   assert.ok(plugin.clipboard().includes('帮我整理清单'))
   assert.ok(plugin.clipboard().includes('SHARED VIA KETTU'))
+
+  const mdDetail = await plugin.hook('view.data', {
+    view: 'share-mobile-result',
+    params: mdRes.open.params,
+    locale: 'zh-CN',
+  })
+  assert.ok(mdDetail.body.includes('# 手机端整理清单'))
+  assert.ok(mdDetail.body.includes('帮我整理清单'))
+  assert.ok(mdDetail.body.includes('1. 第一项'))
+  assert.ok(mdDetail.body.length <= 20000)
 })
 
 test('parseExportConversationMarkdown & buildMarkdownExport round-trip cleanly', () => {
@@ -796,10 +856,10 @@ test('stores per-Bot avatars independently with 16-bot cap, validation, legacy f
   // share-mobile automatically embeds cached bot-1 avatar into generated HTML Artifact
   await plugin.hook('view.action', {
     view: 'share-mobile',
-    action: 'mobile-png-artifact',
+    action: 'mobile-generate',
     params: { sessionId: 'bot-av-1' },
     locale: 'en',
-    values: { target: 's:bot-av-1', title: 'Avatar Mobile Test', range: 'pair', width: '440', theme: 'wisteria-light', titleBar: 'qq', stampStyle: 'deboss' },
+    values: { target: 's:bot-av-1', customTitle: 'Avatar Mobile Test', range: 'pair', theme: 'wisteria-light', titleBar: 'qq', stampStyle: 'deboss', exportMode: 'mobile-png-artifact' },
   })
   const artHtml = plugin.toolCalls.at(-1).input.html
   assert.ok(artHtml.includes(validPngA), 'share-mobile Artifact must embed cached per-Bot avatar')
