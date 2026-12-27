@@ -5,6 +5,8 @@ import test from 'node:test'
 import { loadPlugin } from '@kettuai/plugin-api/testing'
 
 import {
+  THEMES,
+  THEME_TOKENS,
   DEFAULT_PREFS,
   resolveBotAvatarKey,
   resolveBotAvatarDataUrl,
@@ -16,6 +18,7 @@ import {
   buildCardInnerHtml,
   buildMarkdownExport,
   buildStandaloneArtifactHtml,
+  buildMobileStudioHtml,
   parseExportConversationMarkdown,
 } from '../sh.kettu/ui/card-core.js'
 
@@ -478,131 +481,367 @@ test('handles chunked files.write idempotently, fallback directory, slot.run, an
 })
 
 // ============================================================================
-// 7. iOS Native Mobile Form (`share-mobile`) & Result Detail (`share-mobile-result`)
+// 7. v0.1.3 1-Screen Mobile List + In-Place Mobile Share Studio Artifact Refresh
 // ============================================================================
 
-test('share-mobile returns strict iOS FormViewData and mobile-generate transitions to share-mobile-result DetailViewData', async () => {
+test('v0.1.3 simplifies mobile to 1-screen list, fixes Bot "workspace" key, and refreshes Mobile Studio in place via update_artifact', async () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, 'plugin.json'), 'utf8'))
-  assert.equal(manifest.version, '0.1.2')
+  assert.equal(manifest.version, '0.1.3')
   assert.equal(manifest.extensions['sh.kettu'].permissions.length, 7, 'must keep strictly 7 minimal permissions')
-  const mobileView = manifest.extensions['sh.kettu'].views.find((v) => v.id === 'share-mobile')
-  const resultView = manifest.extensions['sh.kettu'].views.find((v) => v.id === 'share-mobile-result')
-  assert.equal(mobileView && mobileView.kind, 'form', 'share-mobile must be kind: "form" for iOS native Form')
-  assert.equal(resultView && resultView.kind, 'detail', 'share-mobile-result must be kind: "detail"')
-  assert.ok(!resultView.pane, 'share-mobile-result must not set pane: true')
 
-  const sess1 = makeSession({ id: 'mob-1', title: '手机端测试会话' })
-  const sess2 = makeSession({
-    id: 'mob-bot-1',
+  const views = manifest.extensions['sh.kettu'].views
+  assert.deepEqual(
+    views.map((v) => v.id),
+    ['share-studio', 'share-pane', 'share-mobile'],
+    'must keep strictly 3 views (no multi-step text menus)',
+  )
+  const mobileView = views.find((v) => v.id === 'share-mobile')
+  assert.equal(mobileView.kind, 'list')
+  assert.ok(!mobileView.pane, 'share-mobile must not set pane: true')
+  assert.equal(views.find((v) => v.id === 'share-studio').fallback, 'share-mobile')
+  assert.equal(views.find((v) => v.id === 'share-pane').fallback, 'share-mobile')
+
+  // Simulate real Kettu Bot session returning unregistered `projectKey: "workspace"`!
+  const botSess = makeSession({
+    id: 'mob-bot-ws',
     origin: 'bot_main',
-    title: 'Bot 对话测试',
+    title: 'null 日常排查',
     project: '/Users/demo/Library/Application Support/Kettu/bots/bot-demo-0001/workspace',
-    projectKey: null,
-    projectName: null,
+    projectKey: 'workspace',
+    projectName: 'workspace',
+    updatedAt: 1735100005000,
   })
+  const projSess = makeSession({
+    id: 'mob-proj-1',
+    origin: 'user',
+    title: '重构图片导出',
+    projectKey: 'eros_fe',
+    projectName: 'eros_fe',
+    branch: 'feat/mobile-studio',
+    updatedAt: 1735100003000,
+  })
+  const wfStep1 = makeSession({
+    id: 'mob-wf-s1',
+    origin: 'task',
+    title: 'Step 1',
+    agent: 'claude-code',
+    projectKey: 'eros_fe',
+    projectName: 'eros_fe',
+    updatedAt: 1735100004000,
+  })
+
+  const turnsMap = {
+    'mob-bot-ws': [
+      {
+        number: 1,
+        agent: 'antigravity',
+        user: '<kettu-bot-context>SECRET ROLE</kettu-bot-context>\n第一轮提问：东京机器稳吗？',
+        assistant: '[tool: Check status (completed)]\nstatus: ok\n\n第一轮回复：IIJ 线路很稳。',
+      },
+      {
+        number: 2,
+        agent: 'antigravity',
+        user: '第二轮提问：今天天气如何？',
+        assistant: '[tool: Weather check (completed)]\ntemp: 18C\n\n第二轮回复：晴朗微风，适合出门散步。',
+      },
+    ],
+    'mob-proj-1': [
+      { number: 1, agent: 'antigravity', user: '帮我整理清单', assistant: '1. 第一项\n2. 第二项' },
+    ],
+    'mob-wf-s1': [
+      { number: 1, agent: 'claude-code', user: '输出架构结论', assistant: '工作流阶段结论：1 屏列表 + 手机工作台 Artifact 最佳。' },
+    ],
+  }
+
+  let createSeq = 0
+  const artifactStore = new Map()
+  const callLog = []
+
   const plugin = loadPlugin(PLUGIN_DIR, {
-    sessions: [sess1, sess2],
-    turns: {
-      'mob-1': [{ number: 1, agent: 'antigravity', user: '帮我整理清单', assistant: '1. 第一项\n2. 第二项' }],
-      'mob-bot-1': [{ number: 1, agent: 'antigravity', user: '今天天气如何', assistant: '晴朗微风，适合出门。' }],
-    },
+    sessions: [botSess, projSess, wfStep1],
+    turns: turnsMap,
     workspace: {
-      bots: [{ id: 'bot-demo-0001', name: 'null', handle: 'null', agent: 'antigravity', state: 'idle', unread: false, working: 0, needsUser: 0, sessionId: 'mob-bot-1' }],
-      projects: [{ projectKey: 'github.com/example/demo', projectName: 'demo', missing: false, pinned: false, archived: false, lastActivityAt: 1000 }],
+      bots: [{ id: 'bot-demo-0001', name: 'null', handle: 'null', agent: 'antigravity', state: 'idle', unread: false, working: 0, needsUser: 0, sessionId: 'mob-bot-ws' }],
+      tasks: [
+        {
+          id: 'task-mob-1',
+          title: 'iOS 适配发布',
+          workflowId: 'wf-mob',
+          workflow: 'Release Flow',
+          state: 'done',
+          end: 'done',
+          step: 1,
+          steps: [{ id: 'st1', name: '结论汇总', state: 'done', agent: 'claude-code', sessionId: 'mob-wf-s1' }],
+          needsUser: false,
+          failed: false,
+          branch: 'main',
+          projectKey: 'eros_fe',
+          projectName: 'eros_fe',
+          archived: false,
+          createdAt: 1735100001000,
+          updatedAt: 1735100004000,
+          endedAt: 1735100004000,
+        },
+      ],
+      projects: [
+        { projectKey: 'eros_fe', projectName: 'eros_fe', missing: false, pinned: true, archived: false, lastActivityAt: 1735100005000 },
+      ],
     },
     toolsCall: (call) => {
+      const proj = call.options && call.options.project
+      callLog.push({ name: call.name, project: proj, input: call.input })
       if (call.name === 'create_artifact') {
-        return { text: 'Created art_01MOBILETEST99', data: { id: 'art_01MOBILETEST99' }, failed: false }
+        if (proj === 'workspace') {
+          return { text: 'No project here has the key workspace', data: null, failed: true }
+        }
+        createSeq += 1
+        const id = `art_01MOBILE00${createSeq}`
+        artifactStore.set(id, { id, version: 1, html: call.input.html, title: call.input.title })
+        return { text: `Created ${id} (version 1)`, data: { id, version: 1 }, failed: false }
+      }
+      if (call.name === 'read_artifact') {
+        const rec = artifactStore.get(call.input.id)
+        if (!rec) return { text: 'Artifact not found', data: null, failed: true }
+        return { text: `Artifact ${rec.id} head version: ${rec.version}`, data: { id: rec.id, headVersion: rec.version }, failed: false }
+      }
+      if (call.name === 'update_artifact') {
+        const rec = artifactStore.get(call.input.id)
+        if (!rec) return { text: 'Artifact not found', data: null, failed: true }
+        if (call.input.base_version !== rec.version) {
+          return { text: 'Version conflict', data: null, failed: true }
+        }
+        rec.version += 1
+        rec.html = call.input.html
+        return { text: `Updated ${rec.id} to version ${rec.version}`, data: { id: rec.id, version: rec.version }, failed: false }
       }
       return { text: 'ok', data: null, failed: false }
     },
   })
 
-  // 1. view.data for share-mobile MUST be strict FormViewData (only choice / switch / text, no blocks/choices/number, no submit.open)
-  const form = await plugin.hook('view.data', { view: 'share-mobile', params: { sessionId: 'mob-1' }, locale: 'zh-CN' })
-  assert.equal(form.blocks, undefined, 'FormViewData must NOT return page blocks')
-  assert.ok(Array.isArray(form.fields) && form.fields.length === 9, 'must return 9 native form fields')
-  for (const field of form.fields) {
-    assert.ok(
-      field.type === 'choice' || field.type === 'switch' || field.type === 'text',
-      `field ${field.key} has iOS-incompatible type: ${field.type}`,
-    )
-    if (field.type === 'choice') {
-      assert.ok(Array.isArray(field.options) && field.options.length > 0 && field.options.length <= 50)
-    }
+  // === Regression A: Desktop artifact.create for Bot session ("workspace") resolves to "eros_fe" ===
+  await plugin.emit('ui.message', {
+    view: 'share-studio',
+    params: {},
+    locale: 'zh-CN',
+    frame: 'f-ws',
+    message: {
+      type: 'artifact.create',
+      title: 'Bot 卡片测试',
+      cardTitle: 'Bot 卡片测试',
+      html: '<html><body>ok</body></html>',
+      projectKey: 'workspace',
+      sessionId: 'mob-bot-ws',
+      autoOpen: false,
+    },
+  })
+  const deskArtRes = plugin.posted.at(-1).message
+  assert.equal(deskArtRes.ok, true)
+  assert.equal(callLog.at(-1).project, 'eros_fe', 'must NEVER pass unregistered "workspace" to create_artifact')
+
+  // === Step 1: 1-Screen `share-mobile` list ===
+  const listBefore = await plugin.hook('view.data', { view: 'share-mobile', params: {}, locale: 'zh-CN' })
+  assert.equal(listBefore.actions, undefined, 'minimal 1-screen list should have no cluttered footer buttons')
+  assert.equal(listBefore.rows.length, 3)
+  assert.equal(listBefore.rows[0].id, 's:mob-bot-ws')
+  assert.equal(listBefore.rows[0].actions[0].id, 'sync-mobile-studio')
+  assert.equal(listBefore.rows[0].actions[1].id, 'recreate-mobile-studio')
+  assert.ok(!listBefore.rows[0].badges.some((b) => b.text === '已建工作台'))
+
+  // === Step 2: First tap on Bot row creates Mobile Studio Artifact in "eros_fe" & records mapping ===
+  const createCountBefore = callLog.filter((c) => c.name === 'create_artifact').length
+  const firstSync = await plugin.hook('view.action', {
+    view: 'share-mobile',
+    action: 'sync-mobile-studio',
+    row: 's:mob-bot-ws',
+    params: {},
+    locale: 'zh-CN',
+  })
+  assert.ok(firstSync.notice && firstSync.notice.includes('已生成') && firstSync.notice.includes('eros_fe'))
+  assert.equal(callLog.at(-1).name, 'create_artifact')
+  assert.equal(callLog.at(-1).project, 'eros_fe')
+  const firstArtId = plugin.storage.get('mobileStudioArtifacts:v1')['s:mob-bot-ws'].artifactId
+  assert.ok(firstArtId)
+  assert.ok(artifactStore.get(firstArtId).html.includes('晴朗微风，适合出门散步。'))
+  assert.ok(!artifactStore.get(firstArtId).html.includes('SECRET ROLE'))
+
+  // List now shows green `已建工作台` badge on that row
+  const listAfter = await plugin.hook('view.data', { view: 'share-mobile', params: {}, locale: 'zh-CN' })
+  assert.ok(listAfter.rows[0].badges.some((b) => b.text === '已建工作台' && b.tone === 'success'))
+
+  // === Step 3: Add a new turn and tap the SAME row -> refreshes IN PLACE via read_artifact + update_artifact (v2)! ===
+  turnsMap['mob-bot-ws'].push({
+    number: 3,
+    agent: 'antigravity',
+    user: '第三轮追问：晚饭吃什么？',
+    assistant: '第三轮回复：热腾腾的拉面！',
+  })
+  const secondSync = await plugin.hook('view.action', {
+    view: 'share-mobile',
+    action: 'sync-mobile-studio',
+    row: 's:mob-bot-ws',
+    params: {},
+    locale: 'zh-CN',
+  })
+  assert.ok(secondSync.notice && secondSync.notice.includes('已刷新') && secondSync.notice.includes('v2'))
+  assert.equal(
+    callLog.filter((c) => c.name === 'create_artifact').length,
+    createCountBefore + 1,
+    'in-place refresh must NOT call create_artifact again',
+  )
+  const lastTwo = callLog.slice(-2)
+  assert.equal(lastTwo[0].name, 'read_artifact')
+  assert.equal(lastTwo[1].name, 'update_artifact')
+  assert.equal(lastTwo[1].input.id, firstArtId)
+  assert.equal(lastTwo[1].input.base_version, 1)
+  assert.ok(artifactStore.get(firstArtId).html.includes('第三轮回复：热腾腾的拉面！'))
+
+  // === Step 4: If user deleted the old Artifact, read_artifact fails -> silently recreates a fresh one! ===
+  artifactStore.delete(firstArtId)
+  const recreatedSync = await plugin.hook('view.action', {
+    view: 'share-mobile',
+    action: 'sync-mobile-studio',
+    row: 's:mob-bot-ws',
+    params: {},
+    locale: 'zh-CN',
+  })
+  assert.ok(recreatedSync.notice && recreatedSync.notice.includes('已生成'))
+  const newArtId = plugin.storage.get('mobileStudioArtifacts:v1')['s:mob-bot-ws'].artifactId
+  assert.notEqual(newArtId, firstArtId, 'deleted artifact must be replaced with a fresh artifactId')
+
+  // === Step 5: Long-press `recreate-mobile-studio` forces a brand-new independent copy ===
+  const copyRes = await plugin.hook('view.action', {
+    view: 'share-mobile',
+    action: 'recreate-mobile-studio',
+    row: 's:mob-bot-ws',
+    params: {},
+    locale: 'zh-CN',
+  })
+  assert.ok(copyRes.notice && copyRes.notice.includes('已生成'))
+  const copyArtId = plugin.storage.get('mobileStudioArtifacts:v1')['s:mob-bot-ws'].artifactId
+  assert.notEqual(copyArtId, newArtId)
+})
+
+test('buildMobileStudioHtml safely escapes </script> in chat text, uses valid THEME_TOKENS IDs, and stays compact & offline', () => {
+  const html = buildMobileStudioHtml({
+    locale: 'zh-CN',
+    title: '安全与主题自检',
+    context: { scenario: 'bot', title: '安全与主题自检', botName: 'null', turnCount: 2 },
+    messages: [
+      { id: 'm1', turn: 1, role: 'user', markdown: '测试注入 </script><img src=x onerror=alert(1)> 文本' },
+      { id: 'm2', turn: 1, role: 'assistant', markdown: '回复包含 </SCRIPT> 与正常代码块：\n```js\nconsole.log("</script>")\n```' },
+    ],
+    defaultSelectedIds: ['m1', 'm2'],
+    prefs: Object.assign({}, DEFAULT_PREFS, { width: 440, theme: 'rose-dark' }),
+    hostMode: 'dark',
+  })
+
+  assert.ok(html.length < 350 * 1024, `Mobile Studio HTML should be < 350 KB, got ${html.length}`)
+  // Count actual </script> closing tags: strictly 2 (card-core runtime script + studio app script)
+  const closingScriptTags = html.match(/<\/script>/gi) || []
+  assert.equal(closingScriptTags.length, 2, 'malicious </script> in chat text must NEVER break out of inline script')
+  assert.ok(html.includes('\\u003c/script>'), 'JSON payload must escape < as \\u003c')
+  assert.ok(!/https?:\/\/fonts\.googleapis\.com/i.test(html), 'must have zero external CDN requests')
+  assert.ok(!/<iframe/i.test(html), 'must not contain iframe tags')
+  assert.ok(!/\beval\s*\(/.test(html) && !/new\s+Function\s*\(/.test(html), 'must not use eval or new Function')
+
+  // Verify every concrete theme in THEMES matches THEME_TOKENS exactly (including rose-dark, never rose-moon)
+  const concreteThemes = THEMES.filter((t) => t.id !== 'follow')
+  assert.equal(concreteThemes.length, 7)
+  assert.ok(concreteThemes.some((t) => t.id === 'rose-dark'))
+  assert.ok(!concreteThemes.some((t) => t.id === 'rose-moon'))
+  for (const th of concreteThemes) {
+    assert.ok(THEME_TOKENS[th.id], `THEME_TOKENS must define ${th.id}`)
   }
-  assert.equal(form.submit.id, 'mobile-generate')
-  assert.equal(form.submit.open, undefined, 'submit button must NOT carry open field')
-  assert.equal(form.fields.find((f) => f.key === 'target').value, 's:mob-1')
-  assert.equal(form.fields.find((f) => f.key === 'exportMode').value, 'mobile-png-artifact')
 
-  // 2. One-step mobile-generate (mobile-png-artifact) on ANOTHER target (mob-bot-1) without prior switch step
-  const actRes = await plugin.hook('view.action', {
-    view: 'share-mobile',
-    action: 'mobile-generate',
-    params: { sessionId: 'mob-1' },
+  // Mobile Studio More drawer exposes showIdentity toggle & user bubble contrast rules
+  assert.ok(html.includes('显示发送者头像与名称'), 'Mobile Studio must expose sender avatar/name toggle')
+  assert.ok(html.includes('.c-msg-qq.is-user .c-prose code'), 'QQ user bubble must include contrast-safe inline code rule')
+})
+
+test('QQ bubble layout renders .c-msg-qq and .c-qq-bubble regardless of showIdentity (true or false)', () => {
+  const sampleMessages = [
+    { id: 'q1-u', turn: 1, role: 'user', markdown: '测试 `inline_code` 与 [链接](https://example.com)' },
+    { id: 'q1-a', turn: 1, role: 'assistant', agent: 'antigravity', model: 'gemini-4-neon', markdown: '收到啦！' },
+  ]
+  const ctx = { scenario: 'bot', title: 'QQ 气泡回归测试', botName: 'null' }
+
+  // 1. showIdentity: false MUST still render QQ bubbles (without avatar / name row)
+  const qqNoId = buildCardInnerHtml({
     locale: 'zh-CN',
-    values: {
-      target: 's:mob-bot-1',
-      range: 'pair',
-      theme: 'wisteria-light',
-      titleBar: 'macos',
-      stampStyle: 'deboss',
-      exportMode: 'mobile-png-artifact',
-      showMeta: true,
-      showTools: false,
-      customTitle: '',
+    title: 'QQ 无身份',
+    context: ctx,
+    messages: sampleMessages,
+    prefs: Object.assign({}, DEFAULT_PREFS, { layout: 'qq', showIdentity: false, showAvatars: true }),
+    hostMode: 'light',
+  })
+  assert.ok(qqNoId.messagesHtml.includes('c-msg-qq is-user'), 'user QQ bubble must render when showIdentity is false')
+  assert.ok(qqNoId.messagesHtml.includes('c-msg-qq is-bot'), 'bot QQ bubble must render when showIdentity is false')
+  assert.ok(qqNoId.messagesHtml.includes('c-qq-bubble'), 'QQ bubble container must render when showIdentity is false')
+  assert.ok(!qqNoId.messagesHtml.includes('c-qq-name'), 'sender name must stay hidden when showIdentity is false')
+  assert.ok(!qqNoId.messagesHtml.includes('c-qq-avatar'), 'avatar must stay hidden when showIdentity is false')
+  assert.ok(!qqNoId.messagesHtml.includes('c-qq-user-monogram'), 'user monogram must stay hidden when showIdentity is false')
+
+  // 2. showIdentity: true renders QQ bubbles WITH avatar & sender name
+  const qqWithId = buildCardInnerHtml({
+    locale: 'zh-CN',
+    title: 'QQ 有身份',
+    context: ctx,
+    messages: sampleMessages,
+    prefs: Object.assign({}, DEFAULT_PREFS, { layout: 'qq', showIdentity: true, showAvatars: true, userName: 'miyuu' }),
+    hostMode: 'light',
+  })
+  assert.ok(qqWithId.messagesHtml.includes('c-msg-qq is-user'))
+  assert.ok(qqWithId.messagesHtml.includes('c-msg-qq is-bot'))
+  assert.ok(qqWithId.messagesHtml.includes('c-qq-bubble'))
+  assert.ok(qqWithId.messagesHtml.includes('c-qq-name">miyuu<'))
+  assert.ok(qqWithId.messagesHtml.includes('c-qq-name">null<'))
+  assert.ok(qqWithId.messagesHtml.includes('c-qq-avatar-svg'))
+  assert.ok(qqWithId.messagesHtml.includes('c-qq-user-monogram'))
+})
+
+test('createShareArtifact retries once with fallback registered project if first attempt fails with No project here', async () => {
+  const projSess = makeSession({ id: 'retry-s1', projectKey: 'proj-a', projectName: 'Proj A' })
+  const tried = []
+  const plugin = loadPlugin(PLUGIN_DIR, {
+    sessions: [projSess],
+    turns: { 'retry-s1': [{ number: 1, agent: 'antigravity', user: 'hi', assistant: 'ok' }] },
+    workspace: {
+      projects: [
+        { projectKey: 'proj-fallback', projectName: 'Fallback Proj', missing: false, pinned: true, archived: false, lastActivityAt: 2000 },
+        { projectKey: 'proj-a', projectName: 'Proj A', missing: false, pinned: false, archived: false, lastActivityAt: 1000 },
+      ],
+    },
+    toolsCall: (call) => {
+      if (call.name === 'create_artifact') {
+        const proj = call.options && call.options.project
+        tried.push(proj)
+        if (proj === 'proj-a') {
+          return { text: 'No project here has the key proj-a', data: null, failed: true }
+        }
+        return { text: 'Created art_01RETRYOK', data: { id: 'art_01RETRYOK' }, failed: false }
+      }
+      return { text: 'ok', data: null, failed: false }
     },
   })
-  assert.ok(actRes.notice, 'mobile-generate should return notice')
-  assert.equal(actRes.open && actRes.open.view, 'share-mobile-result', 'must navigate to share-mobile-result detail view')
-  assert.ok(actRes.open.params && actRes.open.params.id)
-  assert.equal(plugin.toolCalls.length, 1)
-  assert.equal(plugin.toolCalls[0].name, 'create_artifact')
-  assert.ok(plugin.toolCalls[0].input.html.includes('"autoExportPng":true'))
-  assert.ok(plugin.toolCalls[0].input.html.includes('"width":440'))
-  assert.ok(plugin.toolCalls[0].input.html.includes('晴朗微风，适合出门。'))
 
-  // 3. view.data for share-mobile-result returns valid DetailViewData with 2-step save-to-Photos guide
-  const artDetail = await plugin.hook('view.data', {
-    view: 'share-mobile-result',
-    params: actRes.open.params,
-    locale: 'zh-CN',
-  })
-  assert.ok(artDetail.title && artDetail.subtitle)
-  assert.ok(Array.isArray(artDetail.badges) && artDetail.badges.length >= 3)
-  assert.ok(Array.isArray(artDetail.fields) && artDetail.fields.some((f) => f.value === 'art_01MOBILETEST99'))
-  assert.ok(artDetail.body.includes('产物（Artifacts）') && artDetail.body.includes('照片'))
-  assert.ok(Array.isArray(artDetail.actions) && artDetail.actions.length <= 2)
-  assert.equal(artDetail.actions[0].open && artDetail.actions[0].open.view, 'share-mobile')
-
-  // 4. Markdown mode: copies to host clipboard AND exposes copyable Markdown directly in share-mobile-result body
-  const mdRes = await plugin.hook('view.action', {
-    view: 'share-mobile',
-    action: 'mobile-generate',
-    params: { sessionId: 'mob-1' },
-    locale: 'zh-CN',
-    values: {
-      target: 's:mob-1',
-      range: 'pair',
-      exportMode: 'markdown',
-      customTitle: '手机端整理清单',
+  await plugin.emit('ui.message', {
+    view: 'share-studio',
+    params: {},
+    locale: 'en',
+    frame: 'f-retry',
+    message: {
+      type: 'artifact.create',
+      title: 'Retry Test',
+      html: '<html></html>',
+      projectKey: 'proj-a',
+      sessionId: 'retry-s1',
+      autoOpen: false,
     },
   })
-  assert.ok(mdRes.notice)
-  assert.equal(mdRes.open && mdRes.open.view, 'share-mobile-result')
-  assert.ok(plugin.clipboard().includes('帮我整理清单'))
-  assert.ok(plugin.clipboard().includes('SHARED VIA KETTU'))
-
-  const mdDetail = await plugin.hook('view.data', {
-    view: 'share-mobile-result',
-    params: mdRes.open.params,
-    locale: 'zh-CN',
-  })
-  assert.ok(mdDetail.body.includes('# 手机端整理清单'))
-  assert.ok(mdDetail.body.includes('帮我整理清单'))
-  assert.ok(mdDetail.body.includes('1. 第一项'))
-  assert.ok(mdDetail.body.length <= 20000)
+  const res = plugin.posted.at(-1).message
+  assert.equal(res.ok, true)
+  assert.equal(res.artifactId, 'art_01RETRYOK')
+  assert.deepEqual(tried, ['proj-a', 'proj-fallback'])
 })
 
 test('parseExportConversationMarkdown & buildMarkdownExport round-trip cleanly', () => {
@@ -853,18 +1092,18 @@ test('stores per-Bot avatars independently with 16-bot cap, validation, legacy f
   assert.equal(afterClear['bot-1'], validPngA, 'clearing bot-2 must not clear bot-1')
   assert.equal(afterClear['bot-2'], undefined, 'bot-2 must be deleted')
 
-  // share-mobile automatically embeds cached bot-1 avatar into generated HTML Artifact
+  // share-mobile automatically embeds cached bot-1 avatar into generated Mobile Studio HTML Artifact
   await plugin.hook('view.action', {
     view: 'share-mobile',
-    action: 'mobile-generate',
-    params: { sessionId: 'bot-av-1' },
+    action: 'sync-mobile-studio',
+    row: 's:bot-av-1',
+    params: {},
     locale: 'en',
-    values: { target: 's:bot-av-1', customTitle: 'Avatar Mobile Test', range: 'pair', theme: 'wisteria-light', titleBar: 'qq', stampStyle: 'deboss', exportMode: 'mobile-png-artifact' },
   })
   const artHtml = plugin.toolCalls.at(-1).input.html
-  assert.ok(artHtml.includes(validPngA), 'share-mobile Artifact must embed cached per-Bot avatar')
-  assert.ok(artHtml.includes('Export Retina PNG'), 'English locale Artifact must render English controls')
-  assert.ok(artHtml.includes('Save on Mobile'), 'English locale Artifact must render English mobile tip')
+  assert.ok(artHtml.includes(validPngA), 'share-mobile Studio Artifact must embed cached per-Bot avatar')
+  assert.ok(artHtml.includes('Export'), 'English locale Mobile Studio Artifact must render English controls')
+  assert.ok(artHtml.includes('Long-press the image'), 'English locale Mobile Studio Artifact must render English mobile tip')
 
   // English locale card inner HTML check
   const enCard = buildCardInnerHtml({

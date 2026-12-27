@@ -1841,7 +1841,7 @@ function buildCardInnerHtml(payload) {
   let messagesHtml = ''
   if (items.length === 0) {
     messagesHtml = `<div class="card-empty">${zh ? '暂无选中的会话内容' : 'No messages selected'}</div>`
-  } else if (prefs.showIdentity && prefs.layout === 'qq') {
+  } else if (prefs.layout === 'qq') {
     messagesHtml = items
       .map((m, i) => {
         const isUser = m.role === 'user'
@@ -1849,7 +1849,13 @@ function buildCardInnerHtml(payload) {
         const toolHtml = !isUser && prefs.showTools ? buildToolTraceHtml(m) : ''
         const perSpec = !isUser && showPerMsg ? buildRowSpec(m) : ''
         const stepBanner = renderStepBannerIfNeeded(m, i)
-        return `${stepBanner}<div class="c-msg-qq ${isUser ? 'is-user' : 'is-bot'}">${isUser ? renderUserAvatar(true) : renderAssistantAvatar(m, true)}<div class="c-qq-col"><div class="c-qq-head-row"><span class="c-qq-name">${isUser ? userDisplay : renderAssistantName(m)}</span>${perSpec ? `<span class="c-qq-spec">${perSpec}</span>` : ''}</div><div class="c-qq-bubble">${toolHtml}<div class="c-prose">${bodyHtml}</div></div>${buildPerMsgFooter(m)}</div></div>`
+        const avatarHtml = prefs.showIdentity ? (isUser ? renderUserAvatar(true) : renderAssistantAvatar(m, true)) : ''
+        const headHtml = prefs.showIdentity
+          ? `<div class="c-qq-head-row"><span class="c-qq-name">${isUser ? userDisplay : renderAssistantName(m)}</span>${perSpec ? `<span class="c-qq-spec">${perSpec}</span>` : ''}</div>`
+          : perSpec
+            ? `<div class="c-qq-head-row"><span class="c-qq-spec">${perSpec}</span></div>`
+            : ''
+        return `${stepBanner}<div class="c-msg-qq ${isUser ? 'is-user' : 'is-bot'}">${avatarHtml}<div class="c-qq-col">${headHtml}<div class="c-qq-bubble">${toolHtml}<div class="c-prose">${bodyHtml}</div></div>${buildPerMsgFooter(m)}</div></div>`
       })
       .join('')
   } else {
@@ -2151,6 +2157,9 @@ ${buildThemeCssRules(extraThemes)}
 .c-qq-name { font-size: 11.5px; font-weight: 600; color: var(--c-text-muted); }
 .c-qq-bubble { padding: 12px 15px; border-radius: 4px 14px 14px 14px; background: var(--c-bg-qq-bot); color: var(--c-text); border: 1px solid var(--c-border-subtle); max-width: 100%; }
 .c-msg-qq.is-user .c-qq-bubble { border-radius: 14px 4px 14px 14px; background: var(--c-bg-qq-user); color: var(--c-fg-qq-user); border-color: transparent; }
+.c-msg-qq.is-user .c-prose code { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
+.c-msg-qq.is-user .c-prose .c-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.c-msg-qq.is-user .c-prose .c-quote { background: color-mix(in srgb, currentColor 10%, transparent); border-left-color: currentColor; }
 .c-prose { font-size: 14.5px; line-height: 1.72; color: inherit; word-break: break-word; }
 .c-prose p { margin: 0 0 11px; } .c-prose p:last-child { margin-bottom: 0; }
 .c-prose strong { font-weight: 650; }

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "kettu-share",
   "displayName": "Kettu Share",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Turn Kettu chats into embossed cards, PNGs, and PDFs.",
   "author": {
     "name": "miyuu"
@@ -188,29 +188,16 @@
         },
         {
           "id": "share-mobile",
-          "kind": "form",
+          "kind": "list",
           "title": {
             "en": "Kettu Share",
             "zh-CN": "Kettu Share 分享"
           },
           "description": {
-            "en": "Native form composer for iOS/Android apps and fallback clients, generating photo-ready Artifacts, HTML, and Markdown in one step.",
-            "zh-CN": "面向 iOS / Android 手机端与原生降级客户端的分享配置表单，一步生成可存相册的高清出图 Artifact、独立 HTML 与 Markdown。"
+            "en": "One-tap mobile session list that creates or refreshes an interactive visual Share Studio HTML Artifact.",
+            "zh-CN": "极简一屏手机端会话列表，点击即同步并原地刷新可视化手机版 Share Studio 产物。"
           },
           "icon": "sparkles"
-        },
-        {
-          "id": "share-mobile-result",
-          "kind": "detail",
-          "title": {
-            "en": "Share Card Ready",
-            "zh-CN": "分享卡片已就绪"
-          },
-          "description": {
-            "en": "Export summary, save-to-Photos guide, and copyable Markdown for mobile clients.",
-            "zh-CN": "展示手机端生成的卡片摘要、存相册指引与可直接复制的 Markdown 内容。"
-          },
-          "icon": "check"
         }
       ],
       "actions": [

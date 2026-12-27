@@ -1,6 +1,6 @@
 // @ts-check
 /// <reference types="@kettuai/plugin-api" />
-// Generated cleanly (unminified, readable) by scripts/build.mjs from src/shared/card-core.js + src/main-core.js
+// Generated cleanly (unminified, readable) by scripts/build.mjs from src/shared/card-core.js + src/shared/mobile-studio.js + src/main-core.js
 
 // ============================================================================
 // Kettu Share — Shared Pure-JS Card Core
@@ -1845,7 +1845,7 @@ function buildCardInnerHtml(payload) {
   let messagesHtml = ''
   if (items.length === 0) {
     messagesHtml = `<div class="card-empty">${zh ? '暂无选中的会话内容' : 'No messages selected'}</div>`
-  } else if (prefs.showIdentity && prefs.layout === 'qq') {
+  } else if (prefs.layout === 'qq') {
     messagesHtml = items
       .map((m, i) => {
         const isUser = m.role === 'user'
@@ -1853,7 +1853,13 @@ function buildCardInnerHtml(payload) {
         const toolHtml = !isUser && prefs.showTools ? buildToolTraceHtml(m) : ''
         const perSpec = !isUser && showPerMsg ? buildRowSpec(m) : ''
         const stepBanner = renderStepBannerIfNeeded(m, i)
-        return `${stepBanner}<div class="c-msg-qq ${isUser ? 'is-user' : 'is-bot'}">${isUser ? renderUserAvatar(true) : renderAssistantAvatar(m, true)}<div class="c-qq-col"><div class="c-qq-head-row"><span class="c-qq-name">${isUser ? userDisplay : renderAssistantName(m)}</span>${perSpec ? `<span class="c-qq-spec">${perSpec}</span>` : ''}</div><div class="c-qq-bubble">${toolHtml}<div class="c-prose">${bodyHtml}</div></div>${buildPerMsgFooter(m)}</div></div>`
+        const avatarHtml = prefs.showIdentity ? (isUser ? renderUserAvatar(true) : renderAssistantAvatar(m, true)) : ''
+        const headHtml = prefs.showIdentity
+          ? `<div class="c-qq-head-row"><span class="c-qq-name">${isUser ? userDisplay : renderAssistantName(m)}</span>${perSpec ? `<span class="c-qq-spec">${perSpec}</span>` : ''}</div>`
+          : perSpec
+            ? `<div class="c-qq-head-row"><span class="c-qq-spec">${perSpec}</span></div>`
+            : ''
+        return `${stepBanner}<div class="c-msg-qq ${isUser ? 'is-user' : 'is-bot'}">${avatarHtml}<div class="c-qq-col">${headHtml}<div class="c-qq-bubble">${toolHtml}<div class="c-prose">${bodyHtml}</div></div>${buildPerMsgFooter(m)}</div></div>`
       })
       .join('')
   } else {
@@ -2155,6 +2161,9 @@ ${buildThemeCssRules(extraThemes)}
 .c-qq-name { font-size: 11.5px; font-weight: 600; color: var(--c-text-muted); }
 .c-qq-bubble { padding: 12px 15px; border-radius: 4px 14px 14px 14px; background: var(--c-bg-qq-bot); color: var(--c-text); border: 1px solid var(--c-border-subtle); max-width: 100%; }
 .c-msg-qq.is-user .c-qq-bubble { border-radius: 14px 4px 14px 14px; background: var(--c-bg-qq-user); color: var(--c-fg-qq-user); border-color: transparent; }
+.c-msg-qq.is-user .c-prose code { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
+.c-msg-qq.is-user .c-prose .c-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.c-msg-qq.is-user .c-prose .c-quote { background: color-mix(in srgb, currentColor 10%, transparent); border-left-color: currentColor; }
 .c-prose { font-size: 14.5px; line-height: 1.72; color: inherit; word-break: break-word; }
 .c-prose p { margin: 0 0 11px; } .c-prose p:last-child { margin-bottom: 0; }
 .c-prose strong { font-weight: 650; }
@@ -2850,6 +2859,1775 @@ function buildStandaloneArtifactHtml(payload) {
 </html>`
 }
 
+const MOBILE_STUDIO_CARD_CORE_SRC = "// ============================================================================\n// Kettu Share — Shared Pure-JS Card Core\n// Runs identically in QuickJS (sh.kettu/main.js), Browser UI, and Node tests.\n// Zero external dependencies, zero network requests, zero DOM assumptions.\n// ============================================================================\n\nconst THEMES = [\n  { id: 'follow', name: '套用当前 Kettu 主题', enName: 'Follow Kettu Theme', dots: ['#faf9fc', '#6b5594'], full: true },\n  { id: 'light', name: '纯净浅色', enName: 'Pure Light', dots: ['#ffffff', '#d45a28'] },\n  { id: 'dark', name: '深色曜石', enName: 'Obsidian Dark', dots: ['#161619', '#eb7a47'] },\n  { id: 'wisteria-light', name: 'Wisteria 浅', enName: 'Wisteria Light', dots: ['#faf9fc', '#6b5594'] },\n  { id: 'wisteria-dark', name: 'Wisteria 深', enName: 'Wisteria Dark', dots: ['#19181e', '#b5a4d6'] },\n  { id: 'rose-dawn', name: 'Rosé Dawn', enName: 'Rosé Dawn', dots: ['#fffaf3', '#b4637a'] },\n  { id: 'rose-dark', name: 'Rosé Moon', enName: 'Rosé Moon', dots: ['#1f1d2e', '#ebbcba'] },\n  { id: 'tokyo-night', name: 'Tokyo Night', enName: 'Tokyo Night', dots: ['#1a1b26', '#7aa2f7'] },\n]\n\nconst THEME_TOKENS = {\n  light: {\n    isDark: false,\n    canvasMatte: '#e8e7e4',\n    canvasGrad: 'linear-gradient(145deg, #eceae6 0%, #f7f6f4 55%, #e5e3de 100%)',\n    bg: '#ffffff',\n    bgChrome: '#fbfbfa',\n    bgSubtle: '#f4f3f0',\n    bgCode: '#f6f6f4',\n    bgUserBubble: '#f1f0ec',\n    bgQqUser: '#222226',\n    fgQqUser: '#ffffff',\n    bgQqBot: '#f4f4f6',\n    border: 'rgba(20, 20, 22, 0.1)',\n    borderSubtle: 'rgba(20, 20, 22, 0.06)',\n    text: '#18181b',\n    textSec: '#4b4b52',\n    textMuted: '#76767f',\n    accent: '#d45a28',\n    accentSoft: 'rgba(212, 90, 40, 0.1)',\n    shadow: '0 22px 54px -18px rgba(28, 25, 38, 0.18), 0 4px 14px -4px rgba(28, 25, 38, 0.06)',\n    stampBand: '#f2f3f5',\n    stampRule: 'rgba(20, 20, 22, 0.08)',\n    waxSeam: 'rgba(20, 20, 22, 0.11)',\n  },\n  dark: {\n    isDark: true,\n    canvasMatte: '#0c0c0e',\n    canvasGrad: 'linear-gradient(145deg, #1b1817 0%, #111114 55%, #17151a 100%)',\n    bg: '#161619',\n    bgChrome: '#1c1c20',\n    bgSubtle: '#222227',\n    bgCode: '#101013',\n    bgUserBubble: '#25252b',\n    bgQqUser: '#d96b38',\n    fgQqUser: '#ffffff',\n    bgQqBot: '#222228',\n    border: 'rgba(255, 255, 255, 0.09)',\n    borderSubtle: 'rgba(255, 255, 255, 0.055)',\n    text: '#f2f2f5',\n    textSec: '#b4b4be',\n    textMuted: '#82828e',\n    accent: '#eb7a47',\n    accentSoft: 'rgba(235, 122, 71, 0.16)',\n    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06)',\n    stampBand: '#18181d',\n    stampRule: 'rgba(255, 255, 255, 0.08)',\n    waxSeam: 'rgba(255, 255, 255, 0.1)',\n  },\n  'wisteria-light': {\n    isDark: false,\n    canvasMatte: '#ebe7f4',\n    canvasGrad: 'linear-gradient(145deg, #e3dcf1 0%, #f5f3fa 52%, #e8e1f5 100%)',\n    bg: '#ffffff',\n    bgChrome: '#faf9fc',\n    bgSubtle: '#f0edf6',\n    bgCode: '#f5f3f9',\n    bgUserBubble: '#ebe7f4',\n    bgQqUser: '#6b5594',\n    fgQqUser: '#ffffff',\n    bgQqBot: '#f3f1f7',\n    border: 'rgba(38, 32, 54, 0.105)',\n    borderSubtle: 'rgba(38, 32, 54, 0.06)',\n    text: '#1c1926',\n    textSec: '#4c465c',\n    textMuted: '#6e6781',\n    accent: '#6b5594',\n    accentSoft: 'rgba(107, 85, 148, 0.12)',\n    shadow: '0 22px 54px -18px rgba(28, 25, 38, 0.18), 0 4px 14px -4px rgba(28, 25, 38, 0.06)',\n    stampBand: '#f1eef7',\n    stampRule: 'rgba(38, 32, 54, 0.08)',\n    waxSeam: 'rgba(74, 58, 108, 0.14)',\n  },\n  'wisteria-dark': {\n    isDark: true,\n    canvasMatte: '#0d0c11',\n    canvasGrad: 'linear-gradient(145deg, #211c2d 0%, #131217 55%, #1c1828 100%)',\n    bg: '#19181e',\n    bgChrome: '#1e1c25',\n    bgSubtle: '#222029',\n    bgCode: '#0f0e14',\n    bgUserBubble: '#2a2636',\n    bgQqUser: '#7b67a0',\n    fgQqUser: '#ffffff',\n    bgQqBot: '#23212c',\n    border: 'rgba(232, 227, 245, 0.1)',\n    borderSubtle: 'rgba(232, 227, 245, 0.06)',\n    text: '#f0eef6',\n    textSec: '#b5b0c4',\n    textMuted: '#958fa8',\n    accent: '#b5a4d6',\n    accentSoft: 'rgba(181, 164, 214, 0.16)',\n    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(232, 227, 245, 0.07)',\n    stampBand: '#1b1922',\n    stampRule: 'rgba(232, 227, 245, 0.085)',\n    waxSeam: 'rgba(232, 227, 245, 0.11)',\n  },\n  'rose-dawn': {\n    isDark: false,\n    canvasMatte: '#f2e9e1',\n    canvasGrad: 'linear-gradient(145deg, #f2e4df 0%, #faf4ed 52%, #ebe1ea 100%)',\n    bg: '#fffaf3',\n    bgChrome: '#faf4ed',\n    bgSubtle: '#f2e9e1',\n    bgCode: '#f5eee6',\n    bgUserBubble: '#f2e9e1',\n    bgQqUser: '#907aa9',\n    fgQqUser: '#fffaf3',\n    bgQqBot: '#f4ece4',\n    border: 'rgba(70, 66, 97, 0.125)',\n    borderSubtle: 'rgba(70, 66, 97, 0.075)',\n    text: '#464261',\n    textSec: '#605c79',\n    textMuted: '#797593',\n    accent: '#b4637a',\n    accentSoft: 'rgba(180, 99, 122, 0.12)',\n    shadow: '0 22px 54px -18px rgba(70, 66, 97, 0.15), 0 4px 14px -4px rgba(70, 66, 97, 0.06)',\n    stampBand: '#f4ece3',\n    stampRule: 'rgba(70, 66, 97, 0.09)',\n    waxSeam: 'rgba(70, 66, 97, 0.13)',\n  },\n  'rose-dark': {\n    isDark: true,\n    canvasMatte: '#12101a',\n    canvasGrad: 'linear-gradient(145deg, #2a2135 0%, #191724 55%, #241f36 100%)',\n    bg: '#1f1d2e',\n    bgChrome: '#242136',\n    bgSubtle: '#26233a',\n    bgCode: '#171522',\n    bgUserBubble: '#2e2b41',\n    bgQqUser: '#c4a7e7',\n    fgQqUser: '#191724',\n    bgQqBot: '#27243b',\n    border: 'rgba(224, 222, 244, 0.11)',\n    borderSubtle: 'rgba(224, 222, 244, 0.075)',\n    text: '#e0def4',\n    textSec: '#a6a2c2',\n    textMuted: '#908caa',\n    accent: '#ebbcba',\n    accentSoft: 'rgba(235, 188, 186, 0.15)',\n    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(224, 222, 244, 0.07)',\n    stampBand: '#211e31',\n    stampRule: 'rgba(224, 222, 244, 0.09)',\n    waxSeam: 'rgba(224, 222, 244, 0.11)',\n  },\n  'tokyo-night': {\n    isDark: true,\n    canvasMatte: '#101118',\n    canvasGrad: 'linear-gradient(145deg, #1f2438 0%, #16161e 55%, #1d1e33 100%)',\n    bg: '#1a1b26',\n    bgChrome: '#202330',\n    bgSubtle: '#24283b',\n    bgCode: '#14151e',\n    bgUserBubble: '#292e42',\n    bgQqUser: '#7aa2f7',\n    fgQqUser: '#14151e',\n    bgQqBot: '#24283b',\n    border: 'rgba(192, 202, 245, 0.115)',\n    borderSubtle: 'rgba(192, 202, 245, 0.075)',\n    text: '#c0caf5',\n    textSec: '#a9b1d6',\n    textMuted: '#787c99',\n    accent: '#7aa2f7',\n    accentSoft: 'rgba(122, 162, 247, 0.15)',\n    shadow: '0 28px 64px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(192, 202, 245, 0.07)',\n    stampBand: '#1c1e2b',\n    stampRule: 'rgba(192, 202, 245, 0.09)',\n    waxSeam: 'rgba(192, 202, 245, 0.11)',\n  },\n}\n\nconst DEBOSS_PALETTES = {\n  light: {\n    face: '#E2E3E7',\n    subFace: '#DFE0E5',\n    shadow: 'rgba(0, 0, 0, 0.22)',\n    hi: 'rgba(255, 255, 255, 0.92)',\n    rule: 'rgba(0, 0, 0, 0.11)',\n    dy: 0.9,\n    sigma: 0.65,\n    isDark: false,\n  },\n  'wisteria-light': {\n    face: '#E0DAE9',\n    subFace: '#DED8E8',\n    shadow: 'rgba(28, 20, 46, 0.24)',\n    hi: 'rgba(255, 255, 255, 0.94)',\n    rule: 'rgba(54, 42, 82, 0.12)',\n    dy: 0.9,\n    sigma: 0.65,\n    isDark: false,\n  },\n  'rose-dawn': {\n    face: '#E4D8CC',\n    subFace: '#E2D6CA',\n    shadow: 'rgba(52, 42, 68, 0.23)',\n    hi: 'rgba(255, 252, 248, 0.94)',\n    rule: 'rgba(70, 66, 97, 0.12)',\n    dy: 0.9,\n    sigma: 0.65,\n    isDark: false,\n  },\n  dark: {\n    face: '#0A0A0D',\n    subFace: '#0D0D11',\n    shadow: 'rgba(0, 0, 0, 0.92)',\n    hi: 'rgba(255, 255, 255, 0.24)',\n    rule: 'rgba(255, 255, 255, 0.09)',\n    dy: 0.9,\n    sigma: 0.58,\n    isDark: true,\n  },\n  'wisteria-dark': {\n    face: '#0B0A10',\n    subFace: '#0E0D14',\n    shadow: 'rgba(0, 0, 0, 0.94)',\n    hi: 'rgba(232, 227, 245, 0.25)',\n    rule: 'rgba(232, 227, 245, 0.10)',\n    dy: 0.9,\n    sigma: 0.58,\n    isDark: true,\n  },\n  'rose-dark': {\n    face: '#100E19',\n    subFace: '#141120',\n    shadow: 'rgba(0, 0, 0, 0.92)',\n    hi: 'rgba(235, 226, 246, 0.24)',\n    rule: 'rgba(224, 222, 244, 0.10)',\n    dy: 0.9,\n    sigma: 0.58,\n    isDark: true,\n  },\n  'tokyo-night': {\n    face: '#0B0C14',\n    subFace: '#0E101A',\n    shadow: 'rgba(0, 0, 0, 0.94)',\n    hi: 'rgba(192, 202, 245, 0.25)',\n    rule: 'rgba(192, 202, 245, 0.10)',\n    dy: 0.9,\n    sigma: 0.58,\n    isDark: true,\n  },\n}\n\nconst DEPTH_MULT = {\n  subtle: { dy: 0.78, sigma: 0.82, sh: 0.78, hi: 0.82 },\n  crisp: { dy: 1.0, sigma: 1.0, sh: 1.0, hi: 1.0 },\n  deep: { dy: 1.32, sigma: 1.18, sh: 1.32, hi: 1.18 },\n}\n\nconst WAX_PIGMENTS = [\n  {\n    id: 'burgundy',\n    name: '酒红',\n    enName: 'Burgundy',\n    swatch: '#8f2232',\n    light: '#c94c5f',\n    mid: '#922334',\n    deep: '#57101b',\n    well: '#671522',\n    rimHi: 'rgba(255, 222, 226, 0.52)',\n    embossHi: 'rgba(255, 210, 216, 0.72)',\n    embossSh: 'rgba(34, 2, 8, 0.82)',\n    foxFill: '#b53a4c',\n  },\n  {\n    id: 'wisteria',\n    name: '紫藤',\n    enName: 'Wisteria',\n    swatch: '#654b8c',\n    light: '#9c7fc9',\n    mid: '#674d8f',\n    deep: '#392657',\n    well: '#473069',\n    rimHi: 'rgba(242, 232, 255, 0.52)',\n    embossHi: 'rgba(235, 222, 255, 0.72)',\n    embossSh: 'rgba(20, 10, 36, 0.82)',\n    foxFill: '#8669b3',\n  },\n  {\n    id: 'bronze',\n    name: '古铜',\n    enName: 'Bronze',\n    swatch: '#8b6a3e',\n    light: '#cca46d',\n    mid: '#8f6d40',\n    deep: '#4e3719',\n    well: '#634824',\n    rimHi: 'rgba(255, 242, 208, 0.55)',\n    embossHi: 'rgba(255, 234, 186, 0.75)',\n    embossSh: 'rgba(32, 18, 5, 0.80)',\n    foxFill: '#b48d57',\n  },\n  {\n    id: 'pine',\n    name: '松绿',\n    enName: 'Pine',\n    swatch: '#2a5a4e',\n    light: '#4f9180',\n    mid: '#2b5e51',\n    deep: '#122e27',\n    well: '#1a3e35',\n    rimHi: 'rgba(210, 250, 238, 0.48)',\n    embossHi: 'rgba(196, 242, 228, 0.68)',\n    embossSh: 'rgba(6, 20, 15, 0.84)',\n    foxFill: '#418070',\n  },\n  {\n    id: 'obsidian',\n    name: '黑曜',\n    enName: 'Obsidian',\n    swatch: '#2c2b33',\n    light: '#5c5a6a',\n    mid: '#2e2d36',\n    deep: '#100f14',\n    well: '#1a1920',\n    rimHi: 'rgba(240, 238, 252, 0.44)',\n    embossHi: 'rgba(232, 228, 248, 0.64)',\n    embossSh: 'rgba(0, 0, 0, 0.90)',\n    foxFill: '#494756',\n  },\n]\n\nconst CURRENCIES = [\n  { code: 'USD', symbol: '$', name: '仅美元', enName: 'USD only', rate: 1, decimals: 2 },\n  { code: 'CNY', symbol: '¥', name: '人民币', enName: 'CNY', rate: 7.26, decimals: 2 },\n  { code: 'JPY', symbol: '¥', name: '日元', enName: 'JPY', rate: 156.5, decimals: 0 },\n  { code: 'EUR', symbol: '€', name: '欧元', enName: 'EUR', rate: 0.92, decimals: 2 },\n  { code: 'HKD', symbol: 'HK$', name: '港币', enName: 'HKD', rate: 7.78, decimals: 2 },\n  { code: 'TWD', symbol: 'NT$', name: '新台币', enName: 'TWD', rate: 32.4, decimals: 1 },\n]\n\nconst SLOGAN_PRESETS = [\n  { main: 'SHARED VIA KETTU', sub: 'WHERE THOUGHTS BECOME ACTION' },\n  { main: 'SHARED BY KETTU', sub: 'CONVERSATIONS WORTH KEEPING' },\n  { main: 'CRAFTED WITH KETTU', sub: 'FROM DIALOGUE TO CRAFT' },\n  { main: 'DISTILLED IN KETTU', sub: 'INTELLIGENCE, COMPOSED.' },\n  { main: 'FORGED IN KETTU', sub: '思想落笔，步步成章' },\n]\n\n// Official Kettu Fox Bezier geometry (brand/fox.svg)\n// Native bounding box: x=[297..943] (w=646), y=[324..930] (h=606)\nconst KETTU_OFFICIAL = {\n  earLeft:\n    'M 328 324.5 C 353 323.5 493.8 388.3 559.5 494.5 C 526 560.5 425 635.5 350.5 638.5 C 311.5 583.8 292.6 489.2 300 408 C 307.2 358.1 316.5 325.1 328 324.5 Z',\n  earRight:\n    'M 912 324.5 C 887 323.5 746.2 388.3 680.5 494.5 C 714 560.5 815 635.5 889.5 638.5 C 928.5 583.8 947.4 489.2 940 408 C 932.8 358.1 923.5 325.1 912 324.5 Z',\n  forehead:\n    'M 362 633 C 417.3 543.8 521.9 488 620 488 C 718.1 488 822.7 543.8 878 633 C 882 651 861.6 709.9 847.6 719.9 C 786.5 754.8 730.1 804.6 687.6 847.9 C 657.2 879.4 630 928 620 928 C 610 928 582.8 879.4 552.4 847.9 C 509.9 804.6 453.5 754.8 392.4 719.9 C 378.4 709.9 358 651 362 633 Z',\n  cheekLeft:\n    'M 360.5 624.5 C 413.1 605.5 475.4 636.9 512.5 675.5 C 589.4 755.3 595 844.1 620 922 L 624 925 L 626.9 928.8 C 622.9 929.5 623 929.5 620 929.5 C 590.6 929.5 568.5 890.1 539.5 860.5 C 497.5 817.6 443.1 769.4 383.5 735.5 C 359.9 722.1 339.5 712.3 323.5 700.5 C 306.7 688.1 309.8 670 319.5 657.5 C 330.1 643.8 345.8 629.8 360.5 624.5 Z',\n  cheekRight:\n    'M 879.5 624.5 C 826.9 605.5 764.6 636.9 727.5 675.5 C 650.6 755.3 645 844.1 620 922 L 616 925 L 613.1 928.8 C 617.1 929.5 617 929.5 620 929.5 C 649.4 929.5 671.5 890.1 700.5 860.5 C 742.5 817.6 796.9 769.4 856.5 735.5 C 880.1 722.1 900.5 712.3 916.5 700.5 C 933.3 688.1 930.2 670 920.5 657.5 C 909.9 643.8 894.2 629.8 879.5 624.5 Z',\n  domeSeam: 'M 362 633 C 417.3 543.8 521.9 488 620 488 C 718.1 488 822.7 543.8 878 633',\n  cheekSeamL: 'M 360.5 624.5 C 413.1 605.5 475.4 636.9 512.5 675.5 C 589.4 755.3 595 844.1 620 922',\n  cheekSeamR: 'M 879.5 624.5 C 826.9 605.5 764.6 636.9 727.5 675.5 C 650.6 755.3 645 844.1 620 922',\n  earOuterL: 'M 350.5 638.5 C 311.5 583.8 292.6 489.2 300 408 C 307.2 358.1 316.5 325.1 328 324.5 C 353 323.5 493.8 388.3 559.5 494.5',\n  earOuterR: 'M 889.5 638.5 C 928.5 583.8 947.4 489.2 940 408 C 932.8 358.1 923.5 325.1 912 324.5 C 887 323.5 746.2 388.3 680.5 494.5',\n  earInnerCreaseL: 'M 328 324.5 C 378 368 421 442 448 530',\n  earInnerCreaseR: 'M 912 324.5 C 862 368 819 442 792 530',\n  cheekOuterL: 'M 360.5 624.5 C 345.8 629.8 330.1 643.8 319.5 657.5 C 309.8 670 306.7 688.1 323.5 700.5 C 339.5 712.3 359.9 722.1 383.5 735.5 C 443.1 769.4 497.5 817.6 539.5 860.5 C 568.5 890.1 590.6 929.5 620 929.5',\n  cheekOuterR: 'M 879.5 624.5 C 894.2 629.8 909.9 643.8 920.5 657.5 C 930.2 670 933.3 688.1 916.5 700.5 C 900.5 712.3 880.1 722.1 856.5 735.5 C 796.9 769.4 742.5 817.6 700.5 860.5 C 671.5 890.1 649.4 929.5 620 929.5',\n}\n\nconst DEFAULT_PREFS = {\n  theme: 'follow',\n  backdrop: 'matte',\n  width: 640,\n  font: 'sans',\n  tableOverflow: 'auto-card',\n  codeOverflow: 'wrap',\n  titleBar: 'auto',\n  showIdentity: true,\n  layout: 'kettu',\n  showAvatars: true,\n  botName: '',\n  userName: 'You',\n  botAvatarDataUrl: '',\n  botAvatars: {},\n  userAvatarDataUrl: '',\n  showTools: false,\n  showWorkflowRibbon: true,\n  showMeta: true,\n  metaPlacement: 'exif',\n  showAgent: true,\n  showModel: true,\n  showEffort: true,\n  showDuration: true,\n  showTps: true,\n  showTokens: true,\n  tokenFormat: 'compact',\n  showCost: true,\n  currency: 'USD',\n  currencyMode: 'both',\n  fxRates: {\n    USD: 1,\n    CNY: 7.26,\n    JPY: 156.5,\n    EUR: 0.92,\n    HKD: 7.78,\n    TWD: 32.4,\n  },\n  showImprint: true,\n  stampStyle: 'deboss',\n  stampDepth: 'crisp',\n  waxColor: 'burgundy',\n  imprintTitle: 'SHARED VIA KETTU',\n  imprintSub: 'WHERE THOUGHTS BECOME ACTION',\n  showStampDate: true,\n  format: 'png',\n  pngScale: '2',\n  pdfMode: 'long',\n  artifactAutoOpen: 'open',\n  htmlSelf: 'single',\n  mdStyle: 'quote',\n}\n\nconst FONT_STACK_UI = '-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif'\nconst FONT_STACK_SERIF = '\"Songti SC\", \"STSong\", \"Noto Serif CJK SC\", Georgia, \"Times New Roman\", serif'\nconst FONT_STACK_STAMP = 'Didot, \"Bodoni MT\", \"Times New Roman\", \"Songti SC\", Georgia, serif'\nconst FONT_STACK_MONO = '\"SF Mono\", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'\n\nfunction isZhLocale(locale) {\n  if (!locale) return true\n  return String(locale).toLowerCase().startsWith('zh')\n}\n\nfunction resolveBotAvatarKey(context, prefs) {\n  const botId = context && typeof context.botId === 'string' ? context.botId.trim() : ''\n  if (botId) return botId.slice(0, 64)\n  const rawName =\n    (context && typeof context.botName === 'string' && context.botName.trim()) ||\n    (prefs && typeof prefs.botName === 'string' && prefs.botName.trim()) ||\n    ''\n  return rawName ? rawName.toLowerCase().slice(0, 64) : ''\n}\n\nfunction resolveBotAvatarDataUrl(context, prefs) {\n  if (!prefs || typeof prefs !== 'object') return ''\n  const map =\n    prefs.botAvatars && typeof prefs.botAvatars === 'object' && !Array.isArray(prefs.botAvatars)\n      ? prefs.botAvatars\n      : null\n  const key = resolveBotAvatarKey(context, prefs)\n  if (map && key && Object.prototype.hasOwnProperty.call(map, key)) {\n    return typeof map[key] === 'string' ? map[key] : ''\n  }\n  const hasPerBotEntries = Boolean(map && Object.keys(map).length > 0)\n  if (!hasPerBotEntries && typeof prefs.botAvatarDataUrl === 'string' && prefs.botAvatarDataUrl) {\n    return prefs.botAvatarDataUrl\n  }\n  return ''\n}\n\nfunction escapeHtml(str) {\n  return String(str == null ? '' : str)\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;')\n}\n\nfunction scaleRgba(rgbaStr, mult) {\n  const m = String(rgbaStr).match(/rgba\\(([^,]+),([^,]+),([^,]+),([^)]+)\\)/)\n  if (!m) return rgbaStr\n  const a = Math.max(0.04, Math.min(0.98, parseFloat(m[4]) * mult))\n  return `rgba(${m[1].trim()},${m[2].trim()},${m[3].trim()},${a.toFixed(3)})`\n}\n\nfunction formatDateStamp(ts) {\n  const d = ts ? new Date(ts) : new Date()\n  if (Number.isNaN(d.getTime())) return 'KETTU.SH'\n  const y = d.getFullYear()\n  const mo = String(d.getMonth() + 1).padStart(2, '0')\n  const da = String(d.getDate()).padStart(2, '0')\n  return `${y}.${mo}.${da} · KETTU.SH`\n}\n\nfunction formatShortTime(ts) {\n  if (!ts) return ''\n  const d = new Date(ts)\n  if (Number.isNaN(d.getTime())) return ''\n  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`\n}\n\nfunction formatDuration(sec) {\n  if (sec == null || !Number.isFinite(sec) || sec <= 0) return ''\n  const total = Math.round(sec)\n  const m = Math.floor(total / 60)\n  const s = total % 60\n  return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`\n}\n\nfunction formatTok(n) {\n  if (n == null || !Number.isFinite(n) || n < 0) return ''\n  if (n >= 1000000) return `${(n / 1000000).toFixed(2)}M`\n  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`\n  return String(Math.round(n))\n}\n\nfunction getAgentBadgeMeta(agentName) {\n  const raw = String(agentName || '').trim()\n  const n = raw.toLowerCase()\n  if (n.includes('claude')) return { abbr: 'CC', cls: 'is-claude', label: 'Claude Code' }\n  if (n.includes('codex')) return { abbr: 'CX', cls: 'is-codex', label: 'Codex' }\n  if (n.includes('antigravity') || n.includes('gemini')) {\n    return { abbr: 'AG', cls: 'is-antigravity', label: 'Antigravity' }\n  }\n  if (n.includes('pi')) return { abbr: 'PI', cls: 'is-antigravity', label: 'Pi' }\n  if (!raw) return { abbr: 'AI', cls: 'is-antigravity', label: 'Agent' }\n  const clean = raw.split('~')[0]\n  const abbr = clean.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'AI'\n  return { abbr, cls: 'is-antigravity', label: clean }\n}\n\nfunction getCostParts(usd, opts) {\n  if (usd == null || !Number.isFinite(usd) || !(opts && opts.showCost)) return null\n  const currency = (opts && opts.currency) || 'USD'\n  const currencyMode = (opts && opts.currencyMode) || 'both'\n  const usdStr = `$${usd.toFixed(usd >= 10 ? 2 : usd >= 0.01 ? 2 : 3)}`\n  if (currency === 'USD') {\n    return { primary: usdStr, secondary: 'USD', code: 'USD' }\n  }\n  const curr = CURRENCIES.find((c) => c.code === currency) || CURRENCIES[0]\n  const customRate = opts && opts.fxRates && Number(opts.fxRates[currency])\n  const rate = customRate > 0 ? customRate : curr.rate\n  const val = usd * rate\n  const targetStr = `${curr.symbol}${val.toFixed(curr.decimals)}`\n  if (currencyMode === 'target') {\n    return { primary: targetStr, secondary: curr.code, code: curr.code }\n  }\n  return { primary: usdStr, secondary: `≈ ${targetStr}`, slashSecondary: targetStr, code: curr.code }\n}\n\nfunction clampByte(n) {\n  return Math.max(0, Math.min(255, Math.round(n)))\n}\n\nfunction parseCssColor(raw) {\n  const s = String(raw || '').trim()\n  if (!s) return null\n  if (s[0] === '#') {\n    const hex = s.slice(1)\n    if (hex.length === 3 || hex.length === 4) {\n      const r = parseInt(hex[0] + hex[0], 16)\n      const g = parseInt(hex[1] + hex[1], 16)\n      const b = parseInt(hex[2] + hex[2], 16)\n      const a = hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1\n      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return { r, g, b, a }\n    } else if (hex.length === 6 || hex.length === 8) {\n      const r = parseInt(hex.slice(0, 2), 16)\n      const g = parseInt(hex.slice(2, 4), 16)\n      const b = parseInt(hex.slice(4, 6), 16)\n      const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1\n      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return { r, g, b, a }\n    }\n    return null\n  }\n  const fn = s.match(/^rgba?\\(\\s*([^)]+)\\s*\\)$/i)\n  if (fn) {\n    const parts = fn[1].replace(/\\s*\\/\\s*/, ',').split(/[\\s,]+/).filter(Boolean)\n    if (parts.length >= 3) {\n      const parseCh = (v) => (v.endsWith('%') ? (parseFloat(v) / 100) * 255 : parseFloat(v))\n      const r = parseCh(parts[0])\n      const g = parseCh(parts[1])\n      const b = parseCh(parts[2])\n      const a = parts[3] !== undefined ? (parts[3].endsWith('%') ? parseFloat(parts[3]) / 100 : parseFloat(parts[3])) : 1\n      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {\n        return {\n          r: clampByte(r),\n          g: clampByte(g),\n          b: clampByte(b),\n          a: Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1,\n        }\n      }\n    }\n  }\n  return null\n}\n\nfunction rgbToHex(r, g, b) {\n  const h = (n) => clampByte(n).toString(16).padStart(2, '0')\n  return `#${h(r)}${h(g)}${h(b)}`\n}\n\nfunction mixCssColors(baseStr, targetStr, weight) {\n  const w = Math.max(0, Math.min(1, Number(weight) || 0))\n  const c1 = parseCssColor(baseStr)\n  const c2 = parseCssColor(targetStr)\n  if (!c1 && !c2) return '#808080'\n  if (!c1) return rgbToHex(c2.r, c2.g, c2.b)\n  if (!c2) return rgbToHex(c1.r, c1.g, c1.b)\n  return rgbToHex(c1.r + (c2.r - c1.r) * w, c1.g + (c2.g - c1.g) * w, c1.b + (c2.b - c1.b) * w)\n}\n\nfunction withCssAlpha(colorStr, alpha, fallbackRgba) {\n  const a = Math.max(0, Math.min(1, Number(alpha)))\n  const c = parseCssColor(colorStr)\n  if (!c) return fallbackRgba || `rgba(128, 128, 128, ${a.toFixed(3)})`\n  return `rgba(${c.r}, ${c.g}, ${c.b}, ${a.toFixed(3)})`\n}\n\nfunction relativeLuminance(rgb) {\n  if (!rgb) return 0.5\n  const ch = (v) => {\n    const s = v / 255\n    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)\n  }\n  return 0.2126 * ch(rgb.r) + 0.7152 * ch(rgb.g) + 0.0722 * ch(rgb.b)\n}\n\nfunction readHostTokenValue(hostTokens, names) {\n  if (!hostTokens || typeof hostTokens !== 'object') return ''\n  for (let i = 0; i < names.length; i++) {\n    const k = names[i]\n    const v1 = hostTokens[k]\n    if (typeof v1 === 'string' && v1.trim()) return v1.trim()\n    const alt = k.startsWith('--') ? k.slice(2) : `--${k}`\n    const v2 = hostTokens[alt]\n    if (typeof v2 === 'string' && v2.trim()) return v2.trim()\n  }\n  return ''\n}\n\nfunction buildHostCardTheme(hostMode, hostTokens) {\n  if (!hostTokens || typeof hostTokens !== 'object') return null\n  const rawBg = readHostTokenValue(hostTokens, ['--bg-surface', '--bg-raised', '--bg-app'])\n  const rawApp = readHostTokenValue(hostTokens, ['--bg-app', '--bg-surface'])\n  const rawSubtle = readHostTokenValue(hostTokens, ['--bg-subtle', '--bg-hover'])\n  const rawHover = readHostTokenValue(hostTokens, ['--bg-hover', '--bg-subtle'])\n  const rawCode = readHostTokenValue(hostTokens, ['--bg-code-block'])\n  const rawText = readHostTokenValue(hostTokens, ['--text-primary'])\n  const rawTextSec = readHostTokenValue(hostTokens, ['--text-secondary'])\n  const rawTextMuted = readHostTokenValue(hostTokens, ['--text-tertiary'])\n  const rawAccent = readHostTokenValue(hostTokens, ['--primary-from', '--accent', '--primary'])\n  const rawAccentFg = readHostTokenValue(hostTokens, ['--primary-foreground'])\n  const rawBorder = readHostTokenValue(hostTokens, ['--border-default'])\n  const rawBorderSubtle = readHostTokenValue(hostTokens, ['--border-subtle'])\n\n  // Need at least one parseable host color to activate dynamic host theme\n  const parsedProbe = parseCssColor(rawBg) || parseCssColor(rawApp) || parseCssColor(rawAccent) || parseCssColor(rawText)\n  if (!parsedProbe) return null\n\n  const bgProbe = parseCssColor(rawBg) || parseCssColor(rawApp)\n  const inferredDark = bgProbe ? relativeLuminance(bgProbe) < 0.24 : false\n  const isDark = hostMode === 'dark' ? true : hostMode === 'light' ? false : inferredDark\n  const base = THEME_TOKENS[isDark ? 'dark' : 'light']\n\n  const bg = parseCssColor(rawBg) ? rawBg : base.bg\n  const bgApp = parseCssColor(rawApp) ? rawApp : isDark ? mixCssColors(bg, '#000000', 0.14) : mixCssColors(bg, '#000000', 0.025)\n  const bgSubtle = parseCssColor(rawSubtle)\n    ? rawSubtle\n    : isDark\n      ? mixCssColors(bg, '#ffffff', 0.06)\n      : mixCssColors(bg, '#000000', 0.045)\n  const bgHover = parseCssColor(rawHover)\n    ? rawHover\n    : isDark\n      ? mixCssColors(bgSubtle, '#ffffff', 0.06)\n      : mixCssColors(bgSubtle, '#000000', 0.04)\n  const bgChrome = isDark\n    ? mixCssColors(bg, bgSubtle, 0.42)\n    : parseCssColor(rawApp)\n      ? mixCssColors(bg, bgApp, 0.72)\n      : mixCssColors(bg, bgSubtle, 0.35)\n  const bgCode = parseCssColor(rawCode)\n    ? rawCode\n    : isDark\n      ? mixCssColors(bg, '#000000', 0.28)\n      : mixCssColors(bg, bgSubtle, 0.55)\n  const text = parseCssColor(rawText) ? rawText : base.text\n  const textSec = parseCssColor(rawTextSec)\n    ? rawTextSec\n    : mixCssColors(text, bg, isDark ? 0.28 : 0.26)\n  const textMuted = parseCssColor(rawTextMuted)\n    ? rawTextMuted\n    : mixCssColors(text, bg, isDark ? 0.46 : 0.45)\n  const accent = parseCssColor(rawAccent) ? rawAccent : base.accent\n  const accentRgb = parseCssColor(accent)\n  const fgQqUser = parseCssColor(rawAccentFg)\n    ? rawAccentFg\n    : relativeLuminance(accentRgb) > 0.46\n      ? '#141418'\n      : '#ffffff'\n  const border = parseCssColor(rawBorder) ? rawBorder : withCssAlpha(text, isDark ? 0.11 : 0.11, base.border)\n  const borderSubtle = parseCssColor(rawBorderSubtle)\n    ? rawBorderSubtle\n    : withCssAlpha(text, isDark ? 0.065 : 0.065, base.borderSubtle)\n  const accentSoft = withCssAlpha(accent, isDark ? 0.16 : 0.12, base.accentSoft)\n\n  const bgUserBubble = parseCssColor(rawHover)\n    ? mixCssColors(bgHover, accent, isDark ? 0.08 : 0.05)\n    : mixCssColors(bgSubtle, accent, isDark ? 0.12 : 0.07)\n  const canvasMatte = isDark ? mixCssColors(bgApp, '#000000', 0.30) : mixCssColors(bgSubtle, bgApp, 0.48)\n  const canvasGrad = isDark\n    ? `linear-gradient(145deg, ${mixCssColors(bg, accent, 0.12)} 0%, ${mixCssColors(bgApp, '#000000', 0.28)} 55%, ${mixCssColors(bgSubtle, accent, 0.10)} 100%)`\n    : `linear-gradient(145deg, ${mixCssColors(bgSubtle, accent, 0.10)} 0%, ${mixCssColors(bg, bgApp, 0.50)} 54%, ${mixCssColors(bgSubtle, accent, 0.08)} 100%)`\n\n  // Cotton paper stamp band subtly tinted by host surface & subtle tone\n  const stampBand = isDark ? mixCssColors(bg, '#000000', 0.08) : mixCssColors(bg, bgSubtle, 0.64)\n  const stampRule = borderSubtle\n  const waxSeam = withCssAlpha(text, isDark ? 0.115 : 0.13, base.waxSeam)\n  const shadow = isDark\n    ? `0 28px 64px -18px rgba(0, 0, 0, 0.68), 0 0 0 1px ${withCssAlpha(text, 0.07, 'rgba(255,255,255,0.07)')}`\n    : `0 22px 54px -18px ${withCssAlpha(mixCssColors(text, '#000000', 0.35), 0.18, 'rgba(20,20,28,0.18)')}, 0 4px 14px -4px ${withCssAlpha(text, 0.06, 'rgba(20,20,28,0.06)')}`\n\n  const tokens = {\n    isDark,\n    canvasMatte,\n    canvasGrad,\n    bg,\n    bgChrome,\n    bgSubtle,\n    bgCode,\n    bgUserBubble,\n    bgQqUser: accent,\n    fgQqUser,\n    bgQqBot: bgSubtle,\n    border,\n    borderSubtle,\n    text,\n    textSec,\n    textMuted,\n    accent,\n    accentSoft,\n    shadow,\n    stampBand,\n    stampRule,\n    waxSeam,\n  }\n\n  // Eros-FE blind-deboss palette derived mathematically from stampBand so the recessed face\n  // sits naturally one tactile step deeper than the paper in ANY light or dark host theme.\n  const deboss = isDark\n    ? {\n        face: mixCssColors(stampBand, '#000000', 0.46),\n        subFace: mixCssColors(stampBand, '#000000', 0.36),\n        shadow: 'rgba(0, 0, 0, 0.93)',\n        hi: withCssAlpha(text, 0.24, 'rgba(255, 255, 255, 0.24)'),\n        rule: withCssAlpha(text, 0.10, 'rgba(255, 255, 255, 0.10)'),\n        dy: 0.9,\n        sigma: 0.58,\n        isDark: true,\n      }\n    : {\n        face: mixCssColors(stampBand, text, 0.10),\n        subFace: mixCssColors(stampBand, text, 0.12),\n        shadow: withCssAlpha(mixCssColors(text, '#000000', 0.40), 0.23, 'rgba(0, 0, 0, 0.23)'),\n        hi: 'rgba(255, 255, 255, 0.93)',\n        rule: withCssAlpha(text, 0.12, 'rgba(0, 0, 0, 0.12)'),\n        dy: 0.9,\n        sigma: 0.65,\n        isDark: false,\n      }\n\n  return { id: 'host', tokens, deboss }\n}\n\nfunction buildThemeCssVarsRecord(tokens) {\n  const t = tokens || THEME_TOKENS.light\n  return {\n    '--c-canvas-matte': t.canvasMatte,\n    '--c-canvas-grad': t.canvasGrad,\n    '--c-bg': t.bg,\n    '--c-bg-chrome': t.bgChrome,\n    '--c-bg-subtle': t.bgSubtle,\n    '--c-bg-code': t.bgCode,\n    '--c-bg-user-bubble': t.bgUserBubble,\n    '--c-bg-qq-user': t.bgQqUser,\n    '--c-fg-qq-user': t.fgQqUser,\n    '--c-bg-qq-bot': t.bgQqBot,\n    '--c-border': t.border,\n    '--c-border-subtle': t.borderSubtle,\n    '--c-text': t.text,\n    '--c-text-sec': t.textSec,\n    '--c-text-muted': t.textMuted,\n    '--c-accent': t.accent,\n    '--c-accent-soft': t.accentSoft,\n    '--c-shadow': t.shadow,\n    '--c-stamp-band': t.stampBand,\n    '--c-stamp-rule': t.stampRule,\n    '--c-wax-seam': t.waxSeam,\n  }\n}\n\nfunction resolveCardThemeBundle(themeId, hostMode, hostTokens) {\n  if (!themeId || themeId === 'follow' || themeId === 'host') {\n    const dynamic = buildHostCardTheme(hostMode, hostTokens)\n    if (dynamic) return dynamic\n    const fallbackId = hostMode === 'dark' ? 'dark' : 'light'\n    return {\n      id: fallbackId,\n      tokens: THEME_TOKENS[fallbackId],\n      deboss: DEBOSS_PALETTES[fallbackId],\n    }\n  }\n  const id = THEME_TOKENS[themeId] ? themeId : hostMode === 'dark' ? 'dark' : 'light'\n  return {\n    id,\n    tokens: THEME_TOKENS[id],\n    deboss: DEBOSS_PALETTES[id],\n  }\n}\n\nfunction resolveEffectiveTheme(themeId, hostMode, hostTokens) {\n  return resolveCardThemeBundle(themeId, hostMode, hostTokens).id\n}\n\n// ============================================================================\n// Pure-JS Markdown Parser (Tables, Code Fences, Diff Tinting, Inline Formatting)\n// ============================================================================\n\nfunction renderInlineMarkdown(text) {\n  let out = escapeHtml(text)\n  const codeSpans = []\n  out = out.replace(/`([^`\\n]+)`/g, (_, code) => {\n    const idx = codeSpans.length\n    codeSpans.push(`<code>${code}</code>`)\n    return `\\u0000CODE${idx}\\u0000`\n  })\n  out = out.replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+|mailto:[^\\s)]+)\\)/g, (_, label, url) => {\n    return `<span class=\"c-link\" data-href=\"${url}\">${label}</span>`\n  })\n  out = out.replace(/\\*\\*([^*\\n]+)\\*\\*/g, '<strong>$1</strong>')\n  out = out.replace(/__([^_\\n]+)__/g, '<strong>$1</strong>')\n  out = out.replace(/~~([^~\\n]+)~~/g, '<del>$1</del>')\n  out = out.replace(/(^|[^*\\w])\\*([^*\\n]+)\\*(?=[^*\\w]|$)/g, '$1<em>$2</em>')\n  out = out.replace(/\\u0000CODE(\\d+)\\u0000/g, (_, idx) => codeSpans[Number(idx)] || '')\n  return out\n}\n\nfunction isTableSeparatorLine(line) {\n  const trimmed = line.trim()\n  if (!trimmed.includes('|') || !trimmed.includes('-')) return false\n  const stripped = trimmed.replace(/^\\|/, '').replace(/\\|$/, '')\n  const cells = stripped.split('|')\n  if (cells.length < 2) return false\n  return cells.every((cell) => /^\\s*:?-{2,}:?\\s*$/.test(cell))\n}\n\nfunction splitTableRow(line) {\n  const trimmed = line.trim().replace(/^\\|/, '').replace(/\\|$/, '')\n  const cells = []\n  let cur = ''\n  for (let i = 0; i < trimmed.length; i++) {\n    if (trimmed[i] === '\\\\' && trimmed[i + 1] === '|') {\n      cur += '|'\n      i++\n    } else if (trimmed[i] === '|') {\n      cells.push(cur.trim())\n      cur = ''\n    } else {\n      cur += trimmed[i]\n    }\n  }\n  cells.push(cur.trim())\n  return cells\n}\n\nfunction detectDiffCode(lang, codeText) {\n  const l = String(lang || '').toLowerCase()\n  if (l === 'diff' || l === 'patch') return true\n  if (l) return false\n  const lines = codeText.split('\\n').slice(0, 12)\n  let hasHeader = false\n  let hasHunk = false\n  for (const line of lines) {\n    if (line.startsWith('--- ') || line.startsWith('+++ ')) hasHeader = true\n    if (line.startsWith('@@ ')) hasHunk = true\n  }\n  return hasHeader && hasHunk\n}\n\nfunction renderCodeLinesHtml(rawCode, isDiff) {\n  const lines = String(rawCode || '').split('\\n')\n  return `<div class=\"c-code-lines\">${lines\n    .map((line, idx) => {\n      let rowCls = ''\n      if (isDiff) {\n        if (line.startsWith('+') && !line.startsWith('+++')) rowCls = ' is-diff-add'\n        else if (line.startsWith('-') && !line.startsWith('---')) rowCls = ' is-diff-del'\n        else if (line.startsWith('@@')) rowCls = ' is-diff-hunk'\n      }\n      return `<div class=\"c-code-row${rowCls}\"><span class=\"c-code-ln\">${idx + 1}</span><span class=\"c-code-txt\">${escapeHtml(line) || '&nbsp;'}</span></div>`\n    })\n    .join('')}</div>`\n}\n\nfunction buildCardifiedTableHtml(headers, bodyRows, locale) {\n  const zh = isZhLocale(locale)\n  const cards = bodyRows\n    .map((cells) => {\n      if (!cells.length) return ''\n      const title = renderInlineMarkdown(cells[0] || '')\n      const plainSecond = String(cells[1] || '').replace(/[*_`~]/g, '')\n      const hasSecondTag = cells.length >= 3 && plainSecond.length > 0 && plainSecond.length <= 24\n      const startIdx = hasSecondTag ? 2 : 1\n      const kvs = cells\n        .slice(startIdx)\n        .map((val, idx) => {\n          const h = headers[startIdx + idx] || (zh ? `列 ${startIdx + idx + 1}` : `Col ${startIdx + idx + 1}`)\n          return `<div class=\"c-tcard-kv\"><span class=\"c-tcard-k\">${escapeHtml(h)}</span><span class=\"c-tcard-v\">${renderInlineMarkdown(val)}</span></div>`\n        })\n        .join('')\n      return `<div class=\"c-tcard\"><div class=\"c-tcard-head\"><span class=\"c-tcard-title\">${title}</span>${hasSecondTag ? `<span class=\"c-tcard-tag\">${renderInlineMarkdown(cells[1])}</span>` : ''}</div><div class=\"c-tcard-grid\">${kvs}</div></div>`\n    })\n    .join('')\n  return `<div class=\"c-table-cards\">${cards}</div>`\n}\n\nfunction renderMarkdownToHtml(markdown, options) {\n  const opts = options || {}\n  const staticCardTables = opts.staticCardTables === true\n  const staticWrapCode = opts.staticWrapCode === true\n  const cardWidth = Number(opts.cardWidth || 640)\n  const src = String(markdown || '').replace(/\\r\\n/g, '\\n')\n  const lines = src.split('\\n')\n  const out = []\n  let i = 0\n\n  while (i < lines.length) {\n    const line = lines[i]\n    if (!line.trim()) {\n      i++\n      continue\n    }\n\n    // Fenced code block\n    const fenceMatch = line.match(/^\\s*(`{3,}|~{3,})\\s*(.*)$/)\n    if (fenceMatch) {\n      const fenceChar = fenceMatch[1][0]\n      const fenceLen = fenceMatch[1].length\n      const info = fenceMatch[2].trim()\n      const lang = info.split(/\\s+/)[0] || ''\n      const codeLines = []\n      i++\n      while (i < lines.length) {\n        const closeRe = new RegExp(`^\\\\s*${fenceChar}{${fenceLen},}\\\\s*$`)\n        if (closeRe.test(lines[i])) {\n          i++\n          break\n        }\n        codeLines.push(lines[i])\n        i++\n      }\n      const rawCode = codeLines.join('\\n')\n      const isDiff = detectDiffCode(lang, rawCode)\n      const label = escapeHtml(info || (isDiff ? 'diff' : 'code'))\n      const lineCount = codeLines.length\n      const preAttrs = isDiff ? ' data-lang=\"diff\"' : lang ? ` data-lang=\"${escapeHtml(lang)}\"` : ''\n      if (staticWrapCode) {\n        out.push(\n          `<div class=\"c-code-wrap\"><div class=\"c-code-bar\"><span>${label}</span><span class=\"c-code-bar-right\"><span>${lineCount} lines</span></span></div><pre class=\"c-code-pre is-static-wrap\"${preAttrs}>${renderCodeLinesHtml(rawCode, isDiff)}</pre></div>`,\n        )\n      } else {\n        const preContent = isDiff ? renderCodeLinesHtml(rawCode, true) : escapeHtml(rawCode)\n        const preCls = isDiff ? 'c-code-pre is-diff-scroll' : 'c-code-pre'\n        out.push(\n          `<div class=\"c-code-wrap\"><div class=\"c-code-bar\"><span>${label}</span><span class=\"c-code-bar-right\"><span>${lineCount} lines</span></span></div><pre class=\"${preCls}\"${preAttrs}>${preContent}</pre></div>`,\n        )\n      }\n      continue\n    }\n\n    // Horizontal rule\n    if (/^\\s*(?:---+|\\*\\*\\*+|___+)\\s*$/.test(line)) {\n      out.push('<hr />')\n      i++\n      continue\n    }\n\n    // Heading\n    const headingMatch = line.match(/^(#{1,4})\\s+(.+)$/)\n    if (headingMatch) {\n      const level = Math.min(4, Math.max(2, headingMatch[1].length + 1))\n      out.push(`<h${level} class=\"c-h${headingMatch[1].length}\">${renderInlineMarkdown(headingMatch[2].trim())}</h${level}>`)\n      i++\n      continue\n    }\n\n    // GFM Table\n    if (line.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {\n      const headers = splitTableRow(line)\n      i += 2\n      const bodyRows = []\n      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {\n        bodyRows.push(splitTableRow(lines[i]))\n        i++\n      }\n      const approxCols = headers.length\n      const approxMaxRowChars = bodyRows.reduce(\n        (mx, r) => Math.max(mx, r.reduce((s, c) => s + c.length, 0)),\n        headers.reduce((s, c) => s + c.length, 0),\n      )\n      const isWideTable = approxCols >= 4 || (cardWidth <= 480 && (approxCols >= 3 || approxMaxRowChars > 36)) || approxMaxRowChars > 60\n      if (staticCardTables && isWideTable) {\n        out.push(buildCardifiedTableHtml(headers, bodyRows, opts.locale))\n      } else {\n        const thead = `<thead><tr>${headers.map((h) => `<th>${renderInlineMarkdown(h)}</th>`).join('')}</tr></thead>`\n        const tbody = `<tbody>${bodyRows\n          .map((row) => `<tr>${headers.map((_, idx) => `<td>${renderInlineMarkdown(row[idx] || '')}</td>`).join('')}</tr>`)\n          .join('')}</tbody>`\n        out.push(`<table class=\"c-table\">${thead}${tbody}</table>`)\n      }\n      continue\n    }\n\n    // Blockquote\n    if (/^\\s*>\\s?/.test(line)) {\n      const qLines = []\n      while (i < lines.length && /^\\s*>\\s?/.test(lines[i])) {\n        qLines.push(lines[i].replace(/^\\s*>\\s?/, ''))\n        i++\n      }\n      out.push(`<blockquote class=\"c-quote\">${qLines.map((l) => `<p>${renderInlineMarkdown(l)}</p>`).join('')}</blockquote>`)\n      continue\n    }\n\n    // Unordered list\n    if (/^\\s*[-*+]\\s+/.test(line)) {\n      const items = []\n      while (i < lines.length && /^\\s*[-*+]\\s+/.test(lines[i])) {\n        items.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\\s*[-*+]\\s+/, ''))}</li>`)\n        i++\n      }\n      out.push(`<ul class=\"c-list\">${items.join('')}</ul>`)\n      continue\n    }\n\n    // Ordered list\n    if (/^\\s*\\d+[.)]\\s+/.test(line)) {\n      const items = []\n      while (i < lines.length && /^\\s*\\d+[.)]\\s+/.test(lines[i])) {\n        items.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\\s*\\d+[.)]\\s+/, ''))}</li>`)\n        i++\n      }\n      out.push(`<ol class=\"c-list\">${items.join('')}</ol>`)\n      continue\n    }\n\n    // Paragraph\n    const paraLines = []\n    while (\n      i < lines.length &&\n      lines[i].trim() &&\n      !/^\\s*(`{3,}|~{3,})/.test(lines[i]) &&\n      !/^\\s*(?:---+|\\*\\*\\*+|___+)\\s*$/.test(lines[i]) &&\n      !/^#{1,4}\\s+/.test(lines[i]) &&\n      !/^\\s*>\\s?/.test(lines[i]) &&\n      !/^\\s*[-*+]\\s+/.test(lines[i]) &&\n      !/^\\s*\\d+[.)]\\s+/.test(lines[i]) &&\n      !(lines[i].includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1]))\n    ) {\n      paraLines.push(lines[i])\n      i++\n    }\n    if (paraLines.length) {\n      out.push(`<p>${paraLines.map((l) => renderInlineMarkdown(l)).join('<br />')}</p>`)\n    }\n  }\n\n  return out.join('\\n') || '<p></p>'\n}\n\n// ============================================================================\n// Official Kettu Fox SVG + Eros-FE Physical Blind-Deboss Filter + Wax Seal\n// ============================================================================\n\nfunction buildDebossFilterDef(filterId, palette, depthKey) {\n  const dm = DEPTH_MULT[depthKey] || DEPTH_MULT.crisp\n  const dy = (palette.dy * dm.dy).toFixed(2)\n  const sigma = (palette.sigma * dm.sigma).toFixed(2)\n  const shadow = scaleRgba(palette.shadow, dm.sh)\n  const hi = scaleRgba(palette.hi, dm.hi)\n  return `\n    <filter id=\"${filterId}\" x=\"-6%\" y=\"-18%\" width=\"112%\" height=\"145%\" color-interpolation-filters=\"sRGB\">\n      <feOffset in=\"SourceAlpha\" dy=\"${dy}\" result=\"dn\" />\n      <feGaussianBlur in=\"dn\" stdDeviation=\"${sigma}\" result=\"dnb\" />\n      <feComposite in=\"SourceAlpha\" in2=\"dnb\" operator=\"out\" result=\"im\" />\n      <feFlood flood-color=\"${shadow}\" result=\"shColor\" />\n      <feComposite in=\"shColor\" in2=\"im\" operator=\"in\" result=\"inner\" />\n      <feComposite in=\"dn\" in2=\"SourceAlpha\" operator=\"out\" result=\"hm\" />\n      <feFlood flood-color=\"${hi}\" result=\"hiColor\" />\n      <feComposite in=\"hiColor\" in2=\"hm\" operator=\"in\" result=\"hi\" />\n      <feMerge>\n        <feMergeNode in=\"hi\" />\n        <feMergeNode in=\"SourceGraphic\" />\n        <feMergeNode in=\"inner\" />\n      </feMerge>\n    </filter>\n  `\n}\n\nfunction buildOfficialFoxDie(maskId, x, y, widthPx, fill, grooveWidth) {\n  const gw = grooveWidth || 22\n  const s = widthPx / 646\n  return {\n    maskDef: `\n      <mask id=\"${maskId}\" maskUnits=\"userSpaceOnUse\" x=\"280\" y=\"300\" width=\"680\" height=\"650\">\n        <rect x=\"280\" y=\"300\" width=\"680\" height=\"650\" fill=\"black\" />\n        <g fill=\"white\" fill-rule=\"nonzero\">\n          <path d=\"${KETTU_OFFICIAL.earLeft}\" />\n          <path d=\"${KETTU_OFFICIAL.earRight}\" />\n          <path d=\"${KETTU_OFFICIAL.forehead}\" />\n          <path d=\"${KETTU_OFFICIAL.cheekLeft}\" />\n          <path d=\"${KETTU_OFFICIAL.cheekRight}\" />\n        </g>\n        <g fill=\"none\" stroke=\"black\" stroke-width=\"${gw}\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n          <path d=\"${KETTU_OFFICIAL.domeSeam}\" />\n          <path d=\"${KETTU_OFFICIAL.cheekSeamL}\" />\n          <path d=\"${KETTU_OFFICIAL.cheekSeamR}\" />\n        </g>\n      </mask>\n    `,\n    shape: `\n      <g transform=\"translate(${x} ${y}) scale(${s.toFixed(5)}) translate(-297 -324)\">\n        <g mask=\"url(#${maskId})\" fill=\"${fill}\" fill-rule=\"nonzero\">\n          <path d=\"${KETTU_OFFICIAL.earLeft}\" />\n          <path d=\"${KETTU_OFFICIAL.earRight}\" />\n          <path d=\"${KETTU_OFFICIAL.forehead}\" />\n          <path d=\"${KETTU_OFFICIAL.cheekLeft}\" />\n          <path d=\"${KETTU_OFFICIAL.cheekRight}\" />\n        </g>\n      </g>\n    `,\n  }\n}\n\nfunction buildOfficialFoxEngraved(x, y, widthPx, stroke) {\n  const s = widthPx / 646\n  return `\n    <g transform=\"translate(${x} ${y}) scale(${s.toFixed(5)}) translate(-297 -324)\" fill=\"none\" stroke=\"${stroke}\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n      <path d=\"${KETTU_OFFICIAL.earOuterL}\" stroke-width=\"26\" />\n      <path d=\"${KETTU_OFFICIAL.earOuterR}\" stroke-width=\"26\" />\n      <path d=\"${KETTU_OFFICIAL.domeSeam}\" stroke-width=\"26\" />\n      <path d=\"${KETTU_OFFICIAL.cheekOuterL}\" stroke-width=\"26\" />\n      <path d=\"${KETTU_OFFICIAL.cheekOuterR}\" stroke-width=\"26\" />\n      <path d=\"${KETTU_OFFICIAL.cheekSeamL}\" stroke-width=\"24\" />\n      <path d=\"${KETTU_OFFICIAL.cheekSeamR}\" stroke-width=\"24\" />\n      <path d=\"${KETTU_OFFICIAL.earInnerCreaseL}\" stroke-width=\"17\" opacity=\"0.7\" />\n      <path d=\"${KETTU_OFFICIAL.earInnerCreaseR}\" stroke-width=\"17\" opacity=\"0.7\" />\n    </g>\n  `\n}\n\nfunction buildFoxAvatarSvg(sizePx, bgColor, foxColor, uid) {\n  const foxW = Math.round(sizePx * 0.68)\n  const padX = ((sizePx - foxW) / 2).toFixed(2)\n  const foxH = foxW * (606 / 646)\n  const padY = ((sizePx - foxH) / 2).toFixed(2)\n  const maskId = `fox-av-${uid || '1'}`\n  const fox = buildOfficialFoxDie(maskId, padX, padY, foxW, foxColor || '#ffffff', 28)\n  return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${sizePx} ${sizePx}\" width=\"${sizePx}\" height=\"${sizePx}\" aria-hidden=\"true\"><defs>${fox.maskDef}</defs><rect width=\"${sizePx}\" height=\"${sizePx}\" rx=\"${(sizePx / 2).toFixed(1)}\" fill=\"${bgColor || '#6b5594'}\" />${fox.shape}</svg>`\n}\n\nfunction buildEmptyHubFoxEmblemSvg(hostMode, uid, hostTokens) {\n  const bundle = resolveCardThemeBundle('follow', hostMode, hostTokens)\n  const tokens = bundle.tokens\n  const pal = bundle.deboss\n  const id = String(uid || 'hub-empty')\n  const fid = `hub-deb-${id}`\n  const mid = `hub-fox-${id}`\n  const fox = buildOfficialFoxDie(mid, 24, 24, 52, pal.face, 24)\n  return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"84\" height=\"84\" aria-hidden=\"true\">\n    <defs>${buildDebossFilterDef(fid, pal, 'crisp')}${fox.maskDef}</defs>\n    <rect x=\"4\" y=\"4\" width=\"92\" height=\"92\" rx=\"24\" fill=\"${tokens.stampBand}\" stroke=\"${tokens.stampRule}\" stroke-width=\"1.5\" />\n    <g filter=\"url(#${fid})\" fill=\"${pal.face}\">${fox.shape}</g>\n  </svg>`\n}\n\nfunction buildWaxSealInner(pigmentId, uid) {\n  const p = WAX_PIGMENTS.find((w) => w.id === pigmentId) || WAX_PIGMENTS[0]\n  const gradOuter = `wx-out-${uid}`\n  const gradWell = `wx-well-${uid}`\n  const dropF = `wx-drop-${uid}`\n  const reliefF = `wx-rel-${uid}`\n  const foxMaskId = `wx-fox-m-${uid}`\n  const fox = buildOfficialFoxDie(foxMaskId, 33.5, 35.5, 45, p.foxFill, 26)\n  const waxBlobPath =\n    'M56 5 C65 4.2, 74 7.8, 82 11.4 C90 15, 97.6 21.8, 102.2 30.8 C106.4 39, 107.6 49.4, 106 59.4 C104.5 69.2, 102.2 78.6, 95.8 86.6 C89.6 94.4, 80.4 99.6, 70.6 103.2 C61.2 106.6, 50.2 107.6, 40.4 104.4 C30.6 101.2, 22.8 94.6, 16.2 86.8 C9.8 79.2, 5.2 69.8, 4.8 59.2 C4.4 49.2, 7.6 38.8, 12.8 29.8 C18 20.8, 25.4 14.2, 34.4 10 C42.2 6.4, 48.2 5.6, 56 5 Z'\n\n  return {\n    defs: `\n      ${fox.maskDef}\n      <radialGradient id=\"${gradOuter}\" cx=\"36%\" cy=\"30%\" r=\"68%\">\n        <stop offset=\"0%\" stop-color=\"${p.light}\" />\n        <stop offset=\"48%\" stop-color=\"${p.mid}\" />\n        <stop offset=\"86%\" stop-color=\"${p.deep}\" />\n        <stop offset=\"100%\" stop-color=\"${p.deep}\" />\n      </radialGradient>\n      <radialGradient id=\"${gradWell}\" cx=\"62%\" cy=\"66%\" r=\"66%\">\n        <stop offset=\"0%\" stop-color=\"${p.mid}\" />\n        <stop offset=\"68%\" stop-color=\"${p.well}\" />\n        <stop offset=\"100%\" stop-color=\"${p.deep}\" />\n      </radialGradient>\n      <filter id=\"${dropF}\" x=\"-18%\" y=\"-18%\" width=\"140%\" height=\"145%\">\n        <feDropShadow dx=\"0\" dy=\"4\" stdDeviation=\"3.8\" flood-color=\"rgba(16,8,12,0.34)\" />\n        <feDropShadow dx=\"0\" dy=\"1.2\" stdDeviation=\"1.1\" flood-color=\"rgba(16,8,12,0.28)\" />\n      </filter>\n      <filter id=\"${reliefF}\" x=\"-16%\" y=\"-16%\" width=\"136%\" height=\"136%\" color-interpolation-filters=\"sRGB\">\n        <feOffset in=\"SourceAlpha\" dx=\"-0.9\" dy=\"-0.9\" result=\"up\" />\n        <feComposite in=\"up\" in2=\"SourceAlpha\" operator=\"out\" result=\"hiMask\" />\n        <feFlood flood-color=\"${p.embossHi}\" result=\"hiC\" />\n        <feComposite in=\"hiC\" in2=\"hiMask\" operator=\"in\" result=\"hiEdge\" />\n        <feOffset in=\"SourceAlpha\" dx=\"1.1\" dy=\"1.35\" result=\"dn\" />\n        <feGaussianBlur in=\"dn\" stdDeviation=\"0.95\" result=\"dnb\" />\n        <feComposite in=\"dnb\" in2=\"SourceAlpha\" operator=\"out\" result=\"shMask\" />\n        <feFlood flood-color=\"${p.embossSh}\" result=\"shC\" />\n        <feComposite in=\"shC\" in2=\"shMask\" operator=\"in\" result=\"shEdge\" />\n        <feMerge>\n          <feMergeNode in=\"shEdge\" />\n          <feMergeNode in=\"hiEdge\" />\n          <feMergeNode in=\"SourceGraphic\" />\n        </feMerge>\n      </filter>\n    `,\n    body: `\n      <g filter=\"url(#${dropF})\">\n        <path d=\"${waxBlobPath}\" fill=\"url(#${gradOuter})\" />\n        <path d=\"M21 31 C28 19, 41 12.5, 57 12 C69 11.6, 80 15.5, 88 23\" fill=\"none\" stroke=\"${p.rimHi}\" stroke-width=\"3.2\" stroke-linecap=\"round\" opacity=\"0.62\" />\n        <circle cx=\"56\" cy=\"56\" r=\"39.5\" fill=\"none\" stroke=\"${p.light}\" stroke-width=\"2.4\" opacity=\"0.28\" />\n        <circle cx=\"56\" cy=\"56\" r=\"38\" fill=\"none\" stroke=\"${p.deep}\" stroke-width=\"2.5\" opacity=\"0.48\" />\n        <circle cx=\"56\" cy=\"56\" r=\"34.8\" fill=\"url(#${gradWell})\" />\n        <path d=\"M28.5 76 A34 34 0 0 1 78 29.5\" fill=\"none\" stroke=\"${p.embossSh}\" stroke-width=\"2.2\" opacity=\"0.58\" />\n        <path d=\"M83 36 A34 34 0 0 1 35 82.5\" fill=\"none\" stroke=\"${p.rimHi}\" stroke-width=\"1.6\" opacity=\"0.52\" />\n        <circle cx=\"56\" cy=\"56\" r=\"29.8\" fill=\"none\" stroke=\"${p.embossHi}\" stroke-width=\"0.9\" stroke-dasharray=\"1.8 2.4\" opacity=\"0.52\" />\n        <g filter=\"url(#${reliefF})\">\n          ${fox.shape}\n        </g>\n      </g>\n    `,\n  }\n}\n\nfunction buildWaxSealSvg(pigmentId, uid) {\n  const inner = buildWaxSealInner(pigmentId, uid || '1')\n  return `<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"wax-seal-svg\" viewBox=\"0 0 112 112\" aria-hidden=\"true\"><defs>${inner.defs}</defs>${inner.body}</svg>`\n}\n\n/**\n * Builds both the inline HTML band for DOM rendering AND a self-contained pure SVG\n * with explicit pixel dimensions and background band for sharp direct canvas compositing.\n */\nfunction buildImprintBundle(opts) {\n  if (opts.showImprint === false) {\n    return { html: '', standaloneSvg: '', width: 0, height: 0 }\n  }\n  const bundle =\n    opts.themeBundle && opts.themeBundle.tokens && opts.themeBundle.deboss\n      ? opts.themeBundle\n      : resolveCardThemeBundle(opts.effectiveTheme || 'light', opts.hostMode || 'light', opts.hostTokens)\n  const tokens = bundle.tokens\n  const pal = bundle.deboss\n  const stampStyle = opts.stampStyle || 'deboss'\n  const stampDepth = opts.stampDepth || 'crisp'\n  const waxColor = opts.waxColor || 'burgundy'\n  const brand = escapeHtml(String(opts.imprintTitle || 'SHARED VIA KETTU').trim() || 'SHARED VIA KETTU')\n  const sub = escapeHtml(String(opts.imprintSub == null ? 'WHERE THOUGHTS BECOME ACTION' : opts.imprintSub).trim())\n  const dateStamp = opts.showStampDate !== false ? escapeHtml(opts.dateStamp || formatDateStamp(opts.timestamp)) : ''\n  const W = Math.max(320, Number(opts.width || 640))\n  const padX = W <= 440 ? 20 : 28\n  const uid = String(opts.uid || '1')\n  const fid = `kettu-deboss-${uid}`\n  const filterDef = buildDebossFilterDef(fid, pal, stampDepth)\n  const compact = W <= 440\n  const stampFont = FONT_STACK_STAMP\n  const serifFont = FONT_STACK_SERIF\n  const monoFont = FONT_STACK_MONO\n\n  if (stampStyle === 'deboss') {\n    const H = compact ? (dateStamp ? 94 : 76) : 76\n    const foxW = compact ? 31 : 35\n    const foxX = padX\n    const foxY = compact ? 18 : 21\n    const textX = padX + (compact ? 42 : 48)\n    const brandY = compact ? (sub ? 32 : 39) : sub ? 35 : 43\n    const subY = compact ? 49 : 53\n    const brandSize = compact ? 13 : 14.5\n    const subSize = compact ? 9.5 : 10\n    const foxMaskId = `fox-deb-m-${uid}`\n    const fox = buildOfficialFoxDie(foxMaskId, foxX, foxY, foxW, pal.face, 24)\n    const innerContent = `\n      <defs>${filterDef}${fox.maskDef}</defs>\n      <g filter=\"url(#${fid})\" fill=\"${pal.face}\">\n        ${fox.shape}\n        <text x=\"${textX}\" y=\"${brandY}\" font-family=\"${escapeHtml(stampFont)}\" font-size=\"${brandSize}\" font-weight=\"700\" letter-spacing=\"3.2\">${brand}</text>\n        ${sub ? `<text x=\"${textX}\" y=\"${subY}\" font-family=\"${escapeHtml(stampFont)}\" font-size=\"${subSize}\" font-weight=\"600\" letter-spacing=\"2.1\" fill=\"${pal.subFace}\">${sub}</text>` : ''}\n        ${\n          dateStamp\n            ? compact\n              ? `<text x=\"${textX}\" y=\"72\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"9.2\" font-weight=\"500\" letter-spacing=\"1.2\" fill=\"${pal.subFace}\">${dateStamp}</text>`\n              : `<text x=\"${W - padX}\" y=\"43\" text-anchor=\"end\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"10\" font-weight=\"500\" letter-spacing=\"1.4\" fill=\"${pal.subFace}\">${dateStamp}</text>`\n            : ''\n        }\n      </g>\n    `\n    const domSvg = `<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"imprint-svg-stage\" viewBox=\"0 0 ${W} ${H}\" width=\"${W}\" height=\"${H}\" role=\"img\" aria-label=\"${brand}\">${innerContent}</svg>`\n    const standaloneSvg = `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${W} ${H}\" width=\"${W}\" height=\"${H}\"><rect width=\"${W}\" height=\"${H}\" fill=\"${tokens.stampBand}\" /><line x1=\"0\" y1=\"0.5\" x2=\"${W}\" y2=\"0.5\" stroke=\"${tokens.stampRule}\" stroke-width=\"1\" />${innerContent}</svg>`\n    return {\n      html: `<div class=\"imprint-band\">${domSvg}</div>`,\n      standaloneSvg,\n      width: W,\n      height: H,\n    }\n  }\n\n  if (stampStyle === 'engraved') {\n    const H = compact ? (dateStamp ? 94 : 76) : 76\n    const foxW = compact ? 30 : 34\n    const foxX = padX\n    const foxY = compact ? 19 : 21\n    const textX = padX + (compact ? 40 : 46)\n    const brandY = compact ? 32 : sub ? 35 : 43\n    const subY = compact ? 50 : 54\n    const innerContent = `\n      <defs>${filterDef}</defs>\n      <g filter=\"url(#${fid})\">\n        ${buildOfficialFoxEngraved(foxX, foxY, foxW, pal.face)}\n        <text x=\"${textX}\" y=\"${brandY}\" fill=\"${pal.face}\" font-family=\"${escapeHtml(stampFont)}\" font-size=\"${compact ? 12 : 13.5}\" font-weight=\"600\" letter-spacing=\"3.8\">${brand}</text>\n        ${sub ? `<text x=\"${textX}\" y=\"${subY}\" fill=\"${pal.subFace}\" font-family=\"${escapeHtml(serifFont)}\" font-style=\"italic\" font-size=\"${compact ? 12.5 : 13.5}\" font-weight=\"600\" letter-spacing=\"0.8\">${sub}</text>` : ''}\n        ${\n          dateStamp\n            ? compact\n              ? `<text x=\"${textX}\" y=\"72\" fill=\"${pal.subFace}\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"9\" letter-spacing=\"1.2\">${dateStamp}</text>`\n              : `<text x=\"${W - padX}\" y=\"43\" text-anchor=\"end\" fill=\"${pal.subFace}\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"9.8\" letter-spacing=\"1.4\">${dateStamp}</text>`\n            : ''\n        }\n      </g>\n    `\n    const domSvg = `<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"imprint-svg-stage\" viewBox=\"0 0 ${W} ${H}\" width=\"${W}\" height=\"${H}\" role=\"img\" aria-label=\"${brand}\">${innerContent}</svg>`\n    const standaloneSvg = `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${W} ${H}\" width=\"${W}\" height=\"${H}\"><rect width=\"${W}\" height=\"${H}\" fill=\"${tokens.stampBand}\" /><line x1=\"0\" y1=\"0.5\" x2=\"${W}\" y2=\"0.5\" stroke=\"${tokens.stampRule}\" stroke-width=\"1\" />${innerContent}</svg>`\n    return {\n      html: `<div class=\"imprint-band\">${domSvg}</div>`,\n      standaloneSvg,\n      width: W,\n      height: H,\n    }\n  }\n\n  if (stampStyle === 'seal') {\n    const cx = W / 2\n    const H = dateStamp ? 116 : 98\n    const foxW = 36\n    const ruleGap = 32\n    const ruleInset = padX + 12\n    const foxMaskId = `fox-seal-m-${uid}`\n    const fox = buildOfficialFoxDie(foxMaskId, cx - foxW / 2, 18, foxW, pal.face, 24)\n    const innerContent = `\n      <defs>${filterDef}${fox.maskDef}</defs>\n      <line x1=\"${ruleInset}\" y1=\"36\" x2=\"${cx - ruleGap}\" y2=\"36\" stroke=\"${pal.rule}\" stroke-width=\"1\" />\n      <line x1=\"${cx + ruleGap}\" y1=\"36\" x2=\"${W - ruleInset}\" y2=\"36\" stroke=\"${pal.rule}\" stroke-width=\"1\" />\n      <g filter=\"url(#${fid})\" fill=\"${pal.face}\">\n        ${fox.shape}\n        <text x=\"${cx}\" y=\"73\" text-anchor=\"middle\" font-family=\"${escapeHtml(stampFont)}\" font-size=\"${compact ? 12.5 : 14}\" font-weight=\"700\" letter-spacing=\"3.6\">${brand}</text>\n        ${sub ? `<text x=\"${cx}\" y=\"90\" text-anchor=\"middle\" font-family=\"${escapeHtml(stampFont)}\" font-size=\"9.5\" font-weight=\"600\" letter-spacing=\"2.2\" fill=\"${pal.subFace}\">${sub}</text>` : ''}\n        ${dateStamp ? `<text x=\"${cx}\" y=\"106\" text-anchor=\"middle\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"8.8\" letter-spacing=\"1.4\" fill=\"${pal.subFace}\">${dateStamp}</text>` : ''}\n      </g>\n    `\n    const domSvg = `<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"imprint-svg-stage\" viewBox=\"0 0 ${W} ${H}\" width=\"${W}\" height=\"${H}\" role=\"img\" aria-label=\"${brand}\">${innerContent}</svg>`\n    const standaloneSvg = `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${W} ${H}\" width=\"${W}\" height=\"${H}\"><rect width=\"${W}\" height=\"${H}\" fill=\"${tokens.stampBand}\" /><line x1=\"0\" y1=\"0.5\" x2=\"${W}\" y2=\"0.5\" stroke=\"${tokens.stampRule}\" stroke-width=\"1\" />${innerContent}</svg>`\n    return {\n      html: `<div class=\"imprint-band\">${domSvg}</div>`,\n      standaloneSvg,\n      width: W,\n      height: H,\n    }\n  }\n\n  // Envelope Wax Seal (火漆蜡封)\n  const H = compact ? (dateStamp ? 104 : 94) : 104\n  const sealSize = compact ? 54 : 62\n  const sealX = compact ? 18 : 28\n  const sealY = Math.round((H - sealSize) / 2)\n  const sealScale = (sealSize / 112).toFixed(5)\n  const copyX = sealX + sealSize + 14\n  const copyRight = W - (compact ? 18 : 28)\n  const brandY = compact ? (dateStamp ? 38 : 44) : sub ? 47 : 56\n  const subY = compact ? (dateStamp ? 56 : 62) : 65\n  const waxInner = buildWaxSealInner(waxColor, `st-${uid}`)\n  const seamX = sealX + Math.round(sealSize * 0.5)\n  const standaloneSvg = `\n    <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${W} ${H}\" width=\"${W}\" height=\"${H}\">\n      <defs>${filterDef}${waxInner.defs}</defs>\n      <rect width=\"${W}\" height=\"${H}\" fill=\"${tokens.stampBand}\" />\n      <line x1=\"0\" y1=\"0.5\" x2=\"${W}\" y2=\"0.5\" stroke=\"${tokens.stampRule}\" stroke-width=\"1\" />\n      <path d=\"M0 0 L${seamX} ${Math.round(H / 2)} L0 ${H}\" fill=\"none\" stroke=\"${tokens.waxSeam}\" stroke-width=\"1\" />\n      <g transform=\"translate(${sealX} ${sealY}) scale(${sealScale})\">${waxInner.body}</g>\n      <g filter=\"url(#${fid})\" fill=\"${pal.face}\">\n        <text x=\"${copyX}\" y=\"${brandY}\" font-family=\"${escapeHtml(stampFont)}\" font-size=\"${compact ? 12.5 : 14.5}\" font-weight=\"700\" letter-spacing=\"3.2\">${brand}</text>\n        ${sub ? `<text x=\"${copyX}\" y=\"${subY}\" font-family=\"${escapeHtml(serifFont)}\" font-style=\"italic\" font-size=\"${compact ? 12.5 : 13.5}\" font-weight=\"600\" letter-spacing=\"0.9\" fill=\"${pal.subFace}\">${sub}</text>` : ''}\n        ${\n          dateStamp\n            ? compact\n              ? `<text x=\"${copyX}\" y=\"75\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"9\" letter-spacing=\"1.1\" fill=\"${pal.subFace}\">${dateStamp}</text>`\n              : `<text x=\"${copyRight}\" y=\"55\" text-anchor=\"end\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"9.8\" letter-spacing=\"1.4\" fill=\"${pal.subFace}\">${dateStamp}</text>`\n            : ''\n        }\n      </g>\n    </svg>\n  `\n  const copyW = Math.max(220, copyRight - copyX)\n  const copyH = compact && dateStamp ? 64 : 52\n  const domHtml = `\n    <div class=\"imprint-wax-band\">\n      <svg xmlns=\"http://www.w3.org/2000/svg\" class=\"wax-envelope-lines\" viewBox=\"0 0 640 104\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\n        <path d=\"M0 0 L59 52 L0 104\" fill=\"none\" stroke=\"var(--c-wax-seam)\" stroke-width=\"1\" />\n      </svg>\n      <div class=\"wax-footer-inner\">\n        <div class=\"wax-left-group\">\n          ${buildWaxSealSvg(waxColor, `dom-${uid}`)}\n          <svg xmlns=\"http://www.w3.org/2000/svg\" class=\"wax-copy-svg\" viewBox=\"0 0 ${copyW} ${copyH}\" role=\"img\" aria-label=\"${brand}\">\n            <defs>${filterDef}</defs>\n            <g filter=\"url(#${fid})\" fill=\"${pal.face}\">\n              <text x=\"0\" y=\"${sub ? 22 : 31}\" font-family=\"${escapeHtml(stampFont)}\" font-size=\"${compact ? 12.5 : 14.5}\" font-weight=\"700\" letter-spacing=\"3.2\">${brand}</text>\n              ${sub ? `<text x=\"0\" y=\"40\" font-family=\"${escapeHtml(serifFont)}\" font-style=\"italic\" font-size=\"${compact ? 12.5 : 13.5}\" font-weight=\"600\" letter-spacing=\"0.9\" fill=\"${pal.subFace}\">${sub}</text>` : ''}\n              ${\n                dateStamp\n                  ? compact\n                    ? `<text x=\"0\" y=\"57\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"9\" letter-spacing=\"1.1\" fill=\"${pal.subFace}\">${dateStamp}</text>`\n                    : `<text x=\"${copyW}\" y=\"30\" text-anchor=\"end\" font-family=\"${escapeHtml(monoFont)}\" font-size=\"9.8\" letter-spacing=\"1.4\" fill=\"${pal.subFace}\">${dateStamp}</text>`\n                  : ''\n              }\n            </g>\n          </svg>\n        </div>\n      </div>\n    </div>\n  `\n  return { html: domHtml, standaloneSvg, width: W, height: H }\n}\n\n// ============================================================================\n// Message Matching & Conversation Markdown Parsing\n// ============================================================================\n\nfunction normalizeMatchText(s) {\n  return String(s || '')\n    .replace(/\\r\\n/g, '\\n')\n    .replace(/\\s+/g, ' ')\n    .trim()\n}\n\n/**\n * Matches a trigger text from `slot.run` (message.action) against `sessions.read` turns.\n * Preserves full `triggerText` when `sessions.read` cut a long message at 24 KB.\n */\nfunction matchTriggerInMessages(messages, triggerText, isCut) {\n  const raw = String(triggerText || '')\n  const norm = normalizeMatchText(raw)\n  if (!norm || !Array.isArray(messages) || messages.length === 0) {\n    return { matchedId: null, snippet: null, replacedFullText: false }\n  }\n\n  // 1. Exact or prefix match (accounting for 24 KB truncation in sessions.read)\n  for (let i = messages.length - 1; i >= 0; i--) {\n    const m = messages[i]\n    const mNorm = normalizeMatchText(m.markdown)\n    if (!mNorm) continue\n    if (mNorm === norm) {\n      return { matchedId: m.id, snippet: null, replacedFullText: false }\n    }\n    // sessions.read truncates at 24 KB (~24576 chars); if triggerText is longer and starts with m.markdown\n    const prefixLen = Math.min(mNorm.length, 4000)\n    if (\n      raw.length > m.markdown.length &&\n      m.markdown.length >= 20000 &&\n      norm.startsWith(mNorm.slice(0, prefixLen))\n    ) {\n      m.markdown = raw\n      m.wasRestoredFromTrigger = true\n      return { matchedId: m.id, snippet: null, replacedFullText: true }\n    }\n    if (isCut && mNorm.startsWith(norm.slice(0, Math.min(norm.length, 4000)))) {\n      return { matchedId: m.id, snippet: null, replacedFullText: false }\n    }\n  }\n\n  // 2. Substring match -> user selected a passage (selection snippet)\n  for (let i = messages.length - 1; i >= 0; i--) {\n    const m = messages[i]\n    const mNorm = normalizeMatchText(m.markdown)\n    if (mNorm && norm.length < mNorm.length && mNorm.includes(norm)) {\n      return { matchedId: m.id, snippet: raw.trim(), replacedFullText: false }\n    }\n  }\n\n  // 3. Fallback: match by first 120 chars overlap (handles Markdown vs rendered text differences)\n  const head = norm.slice(0, Math.min(120, norm.length))\n  if (head.length >= 12) {\n    const strippedHead = head.replace(/[*_`#>\\[\\]()]/g, '').trim()\n    for (let i = messages.length - 1; i >= 0; i--) {\n      const m = messages[i]\n      const mPlain = normalizeMatchText(m.markdown).replace(/[*_`#>\\[\\]()]/g, '')\n      if (mPlain.includes(strippedHead)) {\n        const isWhole = Math.abs(mPlain.length - norm.replace(/[*_`#>\\[\\]()]/g, '').length) <= Math.max(40, mPlain.length * 0.15)\n        return {\n          matchedId: m.id,\n          snippet: isWhole ? null : raw.trim(),\n          replacedFullText: false,\n        }\n      }\n    }\n  }\n\n  // 4. Unmatched selection -> treat as standalone snippet attached to latest assistant message\n  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant')\n  return {\n    matchedId: lastAssistant ? lastAssistant.id : messages[messages.length - 1].id,\n    snippet: raw.trim(),\n    replacedFullText: false,\n  }\n}\n\n/**\n * Parses Kettu conversation export Markdown (`slot.export`) into structured messages.\n */\nfunction parseExportConversationMarkdown(mdText, fallbackTitle) {\n  const src = String(mdText || '').replace(/\\r\\n/g, '\\n').trim()\n  if (!src) return { title: fallbackTitle || 'Kettu Conversation', messages: [] }\n\n  let title = fallbackTitle || 'Kettu Conversation'\n  const lines = src.split('\\n')\n  let startIdx = 0\n  if (lines[0] && /^#\\s+/.test(lines[0])) {\n    title = lines[0].replace(/^#\\s+/, '').trim() || title\n    startIdx = 1\n  }\n\n  const messages = []\n  let currentRole = null\n  let currentBuf = []\n  let turn = 0\n\n  const flush = () => {\n    const text = currentBuf.join('\\n').trim()\n    if (!text) return\n    if (!currentRole) currentRole = 'assistant'\n    if (currentRole === 'user' || turn === 0) turn++\n    messages.push({\n      id: `exp-${messages.length + 1}`,\n      turn,\n      role: currentRole,\n      markdown: text,\n      time: '',\n      agent: '',\n      model: '',\n      effort: '',\n    })\n    currentBuf = []\n  }\n\n  for (let i = startIdx; i < lines.length; i++) {\n    const line = lines[i]\n    const roleHeading = line.match(/^#{2,3}\\s+(User|You|Human|用户|Assistant|Agent|Bot|AI|助手)\\b(.*)$/i)\n    if (roleHeading) {\n      flush()\n      const label = roleHeading[1].toLowerCase()\n      currentRole = label === 'user' || label === 'you' || label === 'human' || label === '用户' ? 'user' : 'assistant'\n      continue\n    }\n    currentBuf.push(line)\n  }\n  flush()\n\n  if (messages.length === 0) {\n    messages.push({\n      id: 'exp-1',\n      turn: 1,\n      role: 'assistant',\n      markdown: src,\n      time: '',\n      agent: '',\n      model: '',\n      effort: '',\n    })\n  }\n  return { title, messages }\n}\n\n// ============================================================================\n// Card HTML & Markdown Export Builders (Shared by Desktop, Mobile Fallback, Export Slot)\n// ============================================================================\n\nfunction buildSpecHtml(agent, model, effort, prefs) {\n  const parts = []\n  if (prefs.showAgent !== false && agent) {\n    parts.push(`<span class=\"spec-agent-dot\"></span><span class=\"spec-agent-name\">${escapeHtml(agent)}</span>`)\n  }\n  if (prefs.showModel !== false && model) {\n    if (parts.length) parts.push('<span class=\"spec-sep\">·</span>')\n    parts.push(`<span class=\"spec-model-name\">${escapeHtml(model)}</span>`)\n  }\n  if (prefs.showEffort !== false && effort) {\n    parts.push(`<span class=\"spec-effort-pill\">${escapeHtml(effort)}</span>`)\n  }\n  return parts.join('')\n}\n\nfunction buildPerfMetricsHtml(t, prefs) {\n  if (!t) return ''\n  const parts = []\n  const durSec = t.durationSec != null ? t.durationSec : t.durationMs != null ? t.durationMs / 1000 : null\n  if (prefs.showDuration !== false && durSec != null && durSec > 0) {\n    parts.push(`<span class=\"exif-metric\"><strong>${formatDuration(durSec)}</strong></span>`)\n  }\n  const outAll = (t.outputTokens || 0) + (t.reasoningTokens || 0)\n  if (prefs.showTps !== false && durSec > 0 && outAll > 0) {\n    const tps = (outAll / durSec).toFixed(1)\n    parts.push(`<span class=\"exif-metric\"><strong>${tps}</strong> tok/s</span>`)\n  }\n  if (prefs.showTokens !== false && ((t.inputTokens || 0) > 0 || outAll > 0)) {\n    const total = (t.inputTokens || 0) + outAll\n    const tokText =\n      prefs.tokenFormat === 'split'\n        ? `↑${formatTok(t.inputTokens || 0)} ↓${formatTok(outAll)}`\n        : `${formatTok(total)} tok`\n    parts.push(`<span class=\"exif-metric\">${tokText}</span>`)\n  }\n  return parts.join('<span class=\"spec-sep\">·</span>')\n}\n\nfunction buildInlineCostHtml(usd, prefs) {\n  const cp = getCostParts(usd, prefs)\n  if (!cp) return ''\n  if (cp.slashSecondary) {\n    return `<span class=\"c-inline-cost\"><span class=\"c-inline-cost-main\">${escapeHtml(cp.primary)}</span><span class=\"spec-sep\">/</span><span class=\"c-inline-cost-eq\">${escapeHtml(cp.slashSecondary)}</span></span>`\n  }\n  return `<span class=\"c-inline-cost\"><span class=\"c-inline-cost-main\">${escapeHtml(cp.primary)}</span></span>`\n}\n\nfunction aggregateTelemetry(items) {\n  const assistantItems = items.filter((m) => m.role === 'assistant')\n  let durationSec = 0\n  let hasDuration = false\n  let inputTokens = 0\n  let outputTokens = 0\n  let reasoningTokens = 0\n  let hasTokens = false\n  let usd = 0\n  let hasUsd = false\n\n  for (const m of assistantItems) {\n    const t = m.telemetry\n    if (!t) continue\n    const d = t.durationSec != null ? t.durationSec : t.durationMs != null ? t.durationMs / 1000 : null\n    if (d != null && d > 0) {\n      durationSec += d\n      hasDuration = true\n    }\n    if ((t.inputTokens || 0) > 0 || (t.outputTokens || 0) > 0 || (t.reasoningTokens || 0) > 0) {\n      inputTokens += t.inputTokens || 0\n      outputTokens += t.outputTokens || 0\n      reasoningTokens += t.reasoningTokens || 0\n      hasTokens = true\n    }\n    const cost = t.usd != null ? t.usd : t.estUsd\n    if (cost != null && Number.isFinite(cost)) {\n      usd += cost\n      hasUsd = true\n    }\n  }\n\n  const uniq = (arr) => [...new Set(arr.filter(Boolean))]\n  return {\n    assistantCount: assistantItems.length,\n    agents: uniq(assistantItems.map((m) => m.agent)),\n    models: uniq(assistantItems.map((m) => m.model)),\n    efforts: uniq(assistantItems.map((m) => m.effort)),\n    telemetry:\n      hasDuration || hasTokens || hasUsd\n        ? {\n            durationSec: hasDuration ? durationSec : null,\n            inputTokens: hasTokens ? inputTokens : 0,\n            outputTokens: hasTokens ? outputTokens : 0,\n            reasoningTokens: hasTokens ? reasoningTokens : 0,\n            usd: hasUsd ? usd : null,\n          }\n        : null,\n  }\n}\n\nfunction buildToolTraceHtml(m) {\n  if (Array.isArray(m.toolTrace) && m.toolTrace.length > 0) {\n    return `<div class=\"c-tool-trace\">${m.toolTrace\n      .map(\n        (t) =>\n          `<span class=\"c-trace-chip${t.pass ? ' is-pass' : ''}\"><span class=\"c-trace-kind\">${escapeHtml(t.kind || 'Tool')}</span><span>${escapeHtml(t.label || '')}</span></span>`,\n      )\n      .join('')}</div>`\n  }\n  if (m.toolSummary) {\n    return `<div class=\"c-tool-strip\"><span>${escapeHtml(m.toolSummary)}</span></div>`\n  }\n  return ''\n}\n\nfunction buildCardInnerHtml(payload) {\n  const ctx = payload.context || {}\n  const zh = isZhLocale(payload.locale)\n  const scenario = ctx.scenario || 'bot'\n  const prefs = Object.assign({}, DEFAULT_PREFS, payload.prefs || {})\n  const hostMode = (payload.hostTheme && payload.hostTheme.mode) || payload.hostMode || 'light'\n  const hostTokens = (payload.hostTheme && payload.hostTheme.tokens) || payload.hostTokens || null\n  const themeBundle = resolveCardThemeBundle(prefs.theme, hostMode, hostTokens)\n  const effectiveTheme = themeBundle.id\n  const tokens = themeBundle.tokens\n  const width = Number(prefs.width || 640)\n  const isBot = scenario === 'bot'\n  const isWf = scenario === 'workflow'\n  const titleBar = prefs.titleBar === 'auto' ? (isBot ? 'macos' : 'context') : prefs.titleBar || 'macos'\n  const titleText = escapeHtml(String(payload.title || ctx.title || 'Kettu Share').trim())\n  const botDisplay = escapeHtml(String(prefs.botName || ctx.botName || 'Kettu').trim())\n  const userDisplay = escapeHtml(String(prefs.userName || 'You').trim())\n  const userInitial = escapeHtml((String(prefs.userName || 'U').trim()[0] || 'U').toUpperCase())\n  const botAvatarUrl = resolveBotAvatarDataUrl(ctx, prefs)\n  const dateStamp = payload.dateStamp || formatDateStamp(payload.timestamp)\n  const items = Array.isArray(payload.messages) ? payload.messages : []\n\n  // 1. Chrome\n  let chromeHtml = ''\n  if (titleBar === 'context') {\n    if (scenario === 'project') {\n      const prBadge = ctx.prLabel ? `<span class=\"ctx-pill is-pr\">${escapeHtml(ctx.prLabel)}</span>` : ''\n      const stat = ctx.changedFiles != null ? `${ctx.changedFiles} files` : ''\n      chromeHtml = `<div class=\"chrome-context\"><div class=\"chrome-ctx-top\"><div class=\"chrome-ctx-tags\">${ctx.projectName ? `<span class=\"ctx-pill is-repo\">${escapeHtml(ctx.projectName)}</span>` : ''}${ctx.branch ? `<span class=\"ctx-pill\">⎇ ${escapeHtml(ctx.branch)}</span>` : ''}${prBadge}</div>${stat ? `<span class=\"chrome-ctx-stat\">${escapeHtml(stat)}</span>` : ''}</div><div class=\"chrome-ctx-title\">${titleText}</div></div>`\n    } else if (scenario === 'workflow') {\n      const doneCount = Array.isArray(ctx.steps) ? ctx.steps.filter((s) => s.state === 'done').length : 0\n      const totalCount = Array.isArray(ctx.steps) ? ctx.steps.length : 0\n      const wfIcon =\n        '<svg width=\"11\" height=\"11\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><circle cx=\"3.5\" cy=\"8\" r=\"2\"/><circle cx=\"12.5\" cy=\"4\" r=\"2\"/><circle cx=\"12.5\" cy=\"12\" r=\"2\"/><path d=\"M5.5 7.2L10.6 4.8M5.5 8.8L10.6 11.2\"/></svg>'\n      chromeHtml = `<div class=\"chrome-context\"><div class=\"chrome-ctx-top\"><div class=\"chrome-ctx-tags\"><span class=\"ctx-pill is-repo\">${wfIcon}${escapeHtml(ctx.workflowName || 'Workflow')}</span>${ctx.projectName ? `<span class=\"ctx-pill\">${escapeHtml(ctx.projectName)}</span>` : ''}${ctx.branch ? `<span class=\"ctx-pill\">⎇ ${escapeHtml(ctx.branch)}</span>` : ''}</div>${totalCount ? `<span class=\"ctx-pill is-pr\">${doneCount}/${totalCount} ${zh ? '阶段' : 'steps'}</span>` : ''}</div><div class=\"chrome-ctx-title\">${titleText}</div></div>`\n    } else {\n      const turnText = zh ? `${ctx.turnCount} 轮会话` : `${ctx.turnCount} ${ctx.turnCount === 1 ? 'turn' : 'turns'}`\n      chromeHtml = `<div class=\"chrome-context\"><div class=\"chrome-ctx-top\"><div class=\"chrome-ctx-tags\"><span class=\"ctx-pill is-repo\">@${botDisplay} · Kettu</span>${ctx.turnCount ? `<span class=\"ctx-pill\">${turnText}</span>` : ''}</div><span class=\"chrome-ctx-stat\">${escapeHtml(dateStamp.split(' · ')[0])}</span></div><div class=\"chrome-ctx-title\">${titleText}</div></div>`\n    }\n  } else if (titleBar === 'macos') {\n    const rightPill = scenario === 'project' ? escapeHtml(ctx.projectName || 'Project') : scenario === 'workflow' ? 'Workflow' : 'Kettu'\n    chromeHtml = `<div class=\"chrome-macos\"><div class=\"traffic-lights\"><span class=\"tl-r\"></span><span class=\"tl-y\"></span><span class=\"tl-g\"></span></div><div class=\"chrome-macos-title\">${titleText}</div><div class=\"chrome-macos-right\">${prefs.showMeta !== false ? `<span class=\"chrome-model-pill\">${rightPill}</span>` : ''}</div></div>`\n  } else if (titleBar === 'qq') {\n    const topName = isBot ? botDisplay : scenario === 'project' ? escapeHtml(ctx.projectName || 'Project') : escapeHtml(ctx.workflowName || 'Workflow')\n    const topBadge = isBot ? 'BOT' : scenario === 'project' ? 'REPO' : 'FLOW'\n    const qqAvatar =\n      prefs.showAvatars && isBot\n        ? botAvatarUrl\n          ? `<img class=\"chrome-qq-avatar\" src=\"${escapeHtml(botAvatarUrl)}\" alt=\"${botDisplay}\" />`\n          : `<span class=\"chrome-qq-avatar-svg\">${buildFoxAvatarSvg(30, tokens.accent, '#ffffff', 'qqa')}</span>`\n        : ''\n    chromeHtml = `<div class=\"chrome-qq\"><div class=\"chrome-qq-left\"><span class=\"chrome-qq-back\">‹</span>${qqAvatar}<div class=\"chrome-qq-info\"><div class=\"chrome-qq-name-row\"><span class=\"chrome-qq-name\">${topName}</span><span class=\"chrome-qq-badge\">${topBadge}</span></div><div class=\"chrome-qq-status\"><span class=\"online-dot\"></span><span>${titleText}</span></div></div></div><span class=\"chrome-qq-back\">···</span></div>`\n  } else if (titleBar === 'editorial') {\n    chromeHtml = `<div class=\"chrome-editorial\"><div class=\"chrome-ed-title\">${titleText}</div><div class=\"chrome-ed-date\">${escapeHtml(dateStamp.split(' · ')[0])}</div></div>`\n  }\n\n  // 2. Workflow Ribbon\n  let ribbonHtml = ''\n  if (isWf && prefs.showWorkflowRibbon !== false && Array.isArray(ctx.steps) && ctx.steps.length > 0) {\n    const includedStepIds = new Set(items.map((m) => m.stepId).filter(Boolean))\n    ribbonHtml = `<div class=\"wf-ribbon-inner\">${ctx.steps\n      .map((st, idx) => {\n        const on = includedStepIds.has(st.id)\n        const arrow = idx > 0 ? '<span class=\"wf-r-arrow\">→</span>' : ''\n        const mark = st.state === 'done' ? '✓' : st.state === 'error' ? '!' : String(st.num || idx + 1)\n        return `${arrow}<span class=\"wf-r-node${on ? ' is-included' : ''}\"><span class=\"wf-r-num\">${mark}</span><span class=\"wf-r-name\">${escapeHtml(st.name)}</span>${st.shortAgent ? `<span class=\"wf-r-agent\">${escapeHtml(st.shortAgent)}</span>` : ''}</span>`\n      })\n      .join('')}</div>`\n  }\n\n  // 3. Telemetry & Messages\n  const agg = aggregateTelemetry(items)\n  const showPerMsg = prefs.showMeta !== false && (prefs.metaPlacement === 'per-msg' || prefs.metaPlacement === 'both')\n  const showBottomExif =\n    prefs.showMeta !== false && (prefs.metaPlacement === 'exif' || (prefs.metaPlacement === 'both' && agg.assistantCount >= 2))\n\n  const renderAssistantAvatar = (m, isQQ) => {\n    if (!prefs.showAvatars) return ''\n    if (isBot) {\n      if (botAvatarUrl) {\n        return `<img class=\"${isQQ ? 'c-qq-avatar' : 'c-avatar'}\" src=\"${escapeHtml(botAvatarUrl)}\" alt=\"${botDisplay}\" />`\n      }\n      return `<span class=\"${isQQ ? 'c-qq-avatar-svg' : 'c-avatar-svg'}\">${buildFoxAvatarSvg(isQQ ? 34 : 24, tokens.accent, '#ffffff', `${isQQ ? 'q' : 'k'}-${m.id}`)}</span>`\n    }\n    const ag = getAgentBadgeMeta(m.agent)\n    return `<span class=\"c-agent-monogram ${ag.cls}${isQQ ? ' c-qq-agent-monogram' : ''}\">${ag.abbr}</span>`\n  }\n\n  const renderUserAvatar = (isQQ) => {\n    if (!prefs.showAvatars) return ''\n    if (prefs.userAvatarDataUrl) {\n      return `<img class=\"${isQQ ? 'c-qq-avatar' : 'c-avatar'}\" src=\"${escapeHtml(prefs.userAvatarDataUrl)}\" alt=\"${userDisplay}\" />`\n    }\n    return `<span class=\"${isQQ ? 'c-qq-user-monogram' : 'c-user-monogram'}\">${userInitial}</span>`\n  }\n\n  const renderAssistantName = (m) => (isBot ? botDisplay : escapeHtml(getAgentBadgeMeta(m.agent).label))\n\n  const renderStepBannerIfNeeded = (m, idx) => {\n    if (!isWf || !m.stepId || !Array.isArray(ctx.steps)) return ''\n    const prevStepId = idx > 0 ? items[idx - 1].stepId : null\n    if (prevStepId === m.stepId) return ''\n    const st = ctx.steps.find((s) => s.id === m.stepId)\n    if (!st) return ''\n    const dur = st.durationSec ? ` · ${formatDuration(st.durationSec)}` : ''\n    return `<div class=\"c-step-banner\"><span class=\"c-step-banner-left\"><span class=\"c-step-code\">STEP 0${st.num || 1}</span><span class=\"c-step-title\">${escapeHtml(st.name)}</span></span><span class=\"c-step-meta\">${st.state === 'done' ? (zh ? '✓ 已完成' : '✓ Done') : escapeHtml(st.state || '')}${dur}</span></div>`\n  }\n\n  const buildPerMsgFooter = (m) => {\n    if (!showPerMsg || m.role === 'user') return ''\n    const perf = buildPerfMetricsHtml(m.telemetry, prefs)\n    const costVal = m.telemetry ? (m.telemetry.usd != null ? m.telemetry.usd : m.telemetry.estUsd) : null\n    const costHtml = buildInlineCostHtml(costVal, prefs)\n    if (!perf && !costHtml) return ''\n    return `<div class=\"c-inline-telemetry\">${perf ? `<span class=\"c-inline-left\">${perf}</span>` : ''}${costHtml}</div>`\n  }\n\n  const buildRowSpec = (m) => buildSpecHtml(!isBot && prefs.showIdentity ? null : m.agent, m.model, m.effort, prefs)\n\n  const mdRenderOpts = {\n    staticCardTables: payload.staticExport === true && prefs.tableOverflow !== 'fit',\n    staticWrapCode: payload.staticExport === true && prefs.codeOverflow !== 'scale',\n    cardWidth: width,\n    locale: payload.locale,\n  }\n\n  let messagesHtml = ''\n  if (items.length === 0) {\n    messagesHtml = `<div class=\"card-empty\">${zh ? '暂无选中的会话内容' : 'No messages selected'}</div>`\n  } else if (prefs.layout === 'qq') {\n    messagesHtml = items\n      .map((m, i) => {\n        const isUser = m.role === 'user'\n        const bodyHtml = m.html || renderMarkdownToHtml(m.markdown, mdRenderOpts)\n        const toolHtml = !isUser && prefs.showTools ? buildToolTraceHtml(m) : ''\n        const perSpec = !isUser && showPerMsg ? buildRowSpec(m) : ''\n        const stepBanner = renderStepBannerIfNeeded(m, i)\n        const avatarHtml = prefs.showIdentity ? (isUser ? renderUserAvatar(true) : renderAssistantAvatar(m, true)) : ''\n        const headHtml = prefs.showIdentity\n          ? `<div class=\"c-qq-head-row\"><span class=\"c-qq-name\">${isUser ? userDisplay : renderAssistantName(m)}</span>${perSpec ? `<span class=\"c-qq-spec\">${perSpec}</span>` : ''}</div>`\n          : perSpec\n            ? `<div class=\"c-qq-head-row\"><span class=\"c-qq-spec\">${perSpec}</span></div>`\n            : ''\n        return `${stepBanner}<div class=\"c-msg-qq ${isUser ? 'is-user' : 'is-bot'}\">${avatarHtml}<div class=\"c-qq-col\">${headHtml}<div class=\"c-qq-bubble\">${toolHtml}<div class=\"c-prose\">${bodyHtml}</div></div>${buildPerMsgFooter(m)}</div></div>`\n      })\n      .join('')\n  } else {\n    messagesHtml = items\n      .map((m, i) => {\n        const isUser = m.role === 'user'\n        const bodyHtml = m.html || renderMarkdownToHtml(m.markdown, mdRenderOpts)\n        const perSpec = !isUser && showPerMsg ? buildRowSpec(m) : ''\n        const stepBanner = renderStepBannerIfNeeded(m, i)\n        const identityRow = prefs.showIdentity\n          ? `<div class=\"c-sender-row\"><span class=\"c-sender-left\">${isUser ? renderUserAvatar(false) : renderAssistantAvatar(m, false)}<span class=\"c-sender-name\">${isUser ? userDisplay : renderAssistantName(m)}</span></span>${perSpec ? `<span class=\"c-sender-spec\">${perSpec}</span>` : ''}</div>`\n          : perSpec\n            ? `<div class=\"c-standalone-spec\">${perSpec}</div>`\n            : ''\n        const toolHtml = !isUser && prefs.showTools ? buildToolTraceHtml(m) : ''\n        const body = isUser\n          ? `<div class=\"c-kettu-user-box\"><div class=\"c-prose\">${bodyHtml}</div></div>`\n          : `${toolHtml}<div class=\"c-prose\">${bodyHtml}</div>`\n        const sep = !stepBanner && i > 0 && !isUser && items[i - 1].role === 'assistant' ? '<div class=\"c-turn-divider\"></div>' : ''\n        return `${sep}${stepBanner}<div class=\"c-msg-kettu\">${identityRow}${body}${buildPerMsgFooter(m)}</div>`\n      })\n      .join('')\n  }\n\n  // 4. Bottom EXIF\n  let exifHtml = ''\n  const aggSpecHtml = buildSpecHtml(\n    agg.agents.map((a) => getAgentBadgeMeta(a).label).join(' / '),\n    agg.models.join(' / '),\n    agg.efforts.join(' · '),\n    prefs,\n  )\n  const aggPerfHtml = buildPerfMetricsHtml(agg.telemetry, prefs)\n  const aggCost = agg.telemetry && agg.telemetry.usd != null ? getCostParts(agg.telemetry.usd, prefs) : null\n  if (showBottomExif && items.length > 0 && (aggSpecHtml || aggPerfHtml || aggCost)) {\n    const unitLabel = isWf ? (zh ? '阶段合计' : 'steps total') : (zh ? '轮合计' : 'turns total')\n    const summaryBadge = agg.assistantCount >= 2 ? `<span class=\"exif-summary-badge\">${agg.assistantCount} ${unitLabel}</span>` : ''\n    const costColHtml = aggCost\n      ? `<div class=\"exif-cost-col\"><div class=\"exif-cost-primary\">${escapeHtml(aggCost.primary)}</div>${aggCost.secondary ? `<div class=\"exif-cost-sub\">${escapeHtml(aggCost.secondary)}</div>` : ''}</div>`\n      : ''\n    exifHtml = `<div class=\"exif-strip${aggCost ? '' : ' is-no-cost'}\"><div class=\"exif-main\">${summaryBadge || aggSpecHtml ? `<div class=\"exif-spec-row\">${summaryBadge}${aggSpecHtml}</div>` : ''}${aggPerfHtml ? `<div class=\"exif-perf-row\">${aggPerfHtml}</div>` : ''}</div>${costColHtml}</div>`\n  }\n\n  // 5. Imprint\n  const imprint = buildImprintBundle({\n    showImprint: prefs.showImprint !== false,\n    effectiveTheme,\n    themeBundle,\n    hostMode,\n    hostTokens,\n    stampStyle: prefs.stampStyle,\n    stampDepth: prefs.stampDepth,\n    waxColor: prefs.waxColor,\n    imprintTitle: prefs.imprintTitle,\n    imprintSub: prefs.imprintSub,\n    showStampDate: prefs.showStampDate !== false,\n    dateStamp,\n    width,\n    uid: payload.uid || 'card',\n  })\n\n  return {\n    effectiveTheme,\n    themeBundle,\n    isDark: Boolean(tokens.isDark),\n    chromeHtml,\n    ribbonHtml,\n    messagesHtml,\n    exifHtml,\n    imprint,\n    width,\n  }\n}\n\nfunction buildMarkdownExport(payload) {\n  const ctx = payload.context || {}\n  const prefs = Object.assign({}, DEFAULT_PREFS, payload.prefs || {})\n  const items = Array.isArray(payload.messages) ? payload.messages : []\n  const title = String(payload.title || ctx.title || 'Kettu Share').trim()\n  const header = `# ${title}\\n\\n`\n  const body = items\n    .map((m) => {\n      if (prefs.mdStyle === 'quote') {\n        const who =\n          m.role === 'user'\n            ? `**${prefs.userName || 'You'}**`\n            : ctx.scenario === 'bot'\n              ? `**${prefs.botName || ctx.botName || 'Kettu'}**`\n              : `**${getAgentBadgeMeta(m.agent).label}**${m.stepName ? ` · Step ${m.stepNum} ${m.stepName}` : ''}`\n        return `### ${who}\\n\\n${m.markdown}`\n      }\n      return m.markdown\n    })\n    .join('\\n\\n---\\n\\n')\n  const footer =\n    prefs.showImprint !== false\n      ? `\\n\\n---\\n*${prefs.imprintTitle || 'SHARED VIA KETTU'}${prefs.imprintSub ? ` — ${prefs.imprintSub}` : ''}*`\n      : ''\n  return header + body + footer\n}"
+
+// ============================================================================
+// Kettu Share — Mobile Interactive Share Studio HTML Artifact Builder
+// Generates a 100% offline, zero-CDN, touch-first Share Studio for iOS WKWebView
+// & desktop browsers, reusing the exact same card-core.js rendering engine.
+// ============================================================================
+
+function serializeForInlineScript(obj) {
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
+function buildMobileStudioChromeCss() {
+  return `
+:root {
+  --ms-bar-bg: rgba(250, 249, 252, 0.90);
+  --ms-surface: #ffffff;
+  --ms-subtle: #f1eef7;
+  --ms-border: rgba(38, 32, 54, 0.11);
+  --ms-text: #1c1926;
+  --ms-text-sec: #57506a;
+  --ms-accent: #6b5594;
+  --ms-accent-soft: rgba(107, 85, 148, 0.13);
+  --ms-shadow: 0 -8px 28px rgba(24, 18, 42, 0.12);
+}
+body[data-page-dark="1"] {
+  --ms-bar-bg: rgba(22, 21, 29, 0.92);
+  --ms-surface: #1b1a23;
+  --ms-subtle: #252332;
+  --ms-border: rgba(232, 227, 245, 0.13);
+  --ms-text: #f0eef6;
+  --ms-text-sec: #a6a0b8;
+  --ms-accent: #b5a4d6;
+  --ms-accent-soft: rgba(181, 164, 214, 0.18);
+  --ms-shadow: 0 -10px 32px rgba(0, 0, 0, 0.55);
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--page-bg, #ebe7f4);
+  color: var(--ms-text);
+  font-family: ${FONT_STACK_UI};
+}
+.ms-app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+.ms-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(46px + env(safe-area-inset-top, 0px));
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
+  background: var(--ms-bar-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--ms-border);
+}
+.ms-top-left, .ms-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ms-pill-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 99px;
+  border: 1px solid var(--ms-border);
+  background: var(--ms-surface);
+  color: var(--ms-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ms-pill-btn.is-accent {
+  border-color: transparent;
+  background: var(--ms-accent-soft);
+  color: var(--ms-accent);
+}
+.ms-pill-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.ms-scenario-tag {
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--ms-subtle);
+  color: var(--ms-text-sec);
+  white-space: nowrap;
+}
+.ms-stage {
+  flex: 1;
+  width: 100%;
+  padding: 14px 10px 24px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: hidden;
+}
+.ms-scaler-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  overflow: visible;
+}
+.ms-scaler-inner {
+  transform-origin: top center;
+  will-change: transform;
+}
+.ms-stage .export-backdrop {
+  max-width: none;
+}
+.ms-stage .share-card {
+  max-width: none;
+}
+.c-msg-kettu, .c-msg-qq {
+  position: relative;
+}
+.ms-msg-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  border: 1px solid var(--c-border);
+  background: var(--c-bg);
+  color: var(--c-text-muted);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.72;
+  padding: 0;
+}
+.ms-msg-remove:active {
+  opacity: 1;
+  transform: scale(0.94);
+}
+.ms-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--ms-bar-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--ms-border);
+  box-shadow: var(--ms-shadow);
+}
+.ms-dock-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.ms-dock-btn {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ms-text-sec);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ms-dock-btn.is-active {
+  background: var(--ms-accent-soft);
+  color: var(--ms-accent);
+}
+.ms-dock-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.ms-export-btn {
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ms-accent);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(107, 85, 148, 0.28);
+}
+body[data-page-dark="1"] .ms-export-btn {
+  color: #161420;
+}
+.ms-export-btn:disabled {
+  opacity: 0.6;
+}
+.ms-sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(14, 12, 22, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+.ms-sheet-mask.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ms-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 65;
+  max-height: 70dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px 20px 0 0;
+  background: var(--ms-surface);
+  color: var(--ms-text);
+  border-top: 1px solid var(--ms-border);
+  box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.24);
+  transform: translateY(104%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.ms-sheet.is-open {
+  transform: translateY(0);
+}
+.ms-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--ms-border);
+  margin: 8px auto 2px;
+  flex-shrink: 0;
+}
+.ms-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 16px 10px;
+  border-bottom: 1px solid var(--ms-border);
+  flex-shrink: 0;
+}
+.ms-sheet-title {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.ms-sheet-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--ms-subtle);
+  color: var(--ms-text-sec);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ms-sheet-body {
+  padding: 12px 16px 18px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ms-sec-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ms-text-sec);
+  margin-bottom: 6px;
+}
+.ms-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ms-border);
+  background: var(--ms-subtle);
+  color: var(--ms-text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.ms-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ms-chip {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid var(--ms-border);
+  background: var(--ms-subtle);
+  color: var(--ms-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ms-chip.is-active {
+  background: var(--ms-accent);
+  color: #ffffff;
+  border-color: transparent;
+}
+body[data-page-dark="1"] .ms-chip.is-active {
+  color: #161420;
+}
+.ms-msg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ms-msg-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--ms-border);
+  background: var(--ms-surface);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  color: inherit;
+  font-family: inherit;
+}
+.ms-msg-item.is-selected {
+  border-color: var(--ms-accent);
+  background: var(--ms-accent-soft);
+}
+.ms-msg-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  border: 1.5px solid var(--ms-border);
+  flex-shrink: 0;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ms-msg-item.is-selected .ms-msg-check {
+  background: var(--ms-accent);
+  border-color: transparent;
+  color: #ffffff;
+}
+body[data-page-dark="1"] .ms-msg-item.is-selected .ms-msg-check {
+  color: #161420;
+}
+.ms-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ms-text-sec);
+  margin-bottom: 3px;
+}
+.ms-msg-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ms-text);
+  word-break: break-word;
+}
+.ms-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ms-theme-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--ms-border);
+  background: var(--ms-subtle);
+  color: var(--ms-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.ms-theme-card.is-active {
+  border-color: var(--ms-accent);
+  box-shadow: 0 0 0 1.5px var(--ms-accent);
+  background: var(--ms-surface);
+}
+.ms-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  border: 1px solid rgba(128, 120, 150, 0.25);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.ms-swatch-dot {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+.ms-wax-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ms-wax-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+.ms-wax-dot.is-active {
+  border-color: var(--ms-text);
+  transform: scale(1.08);
+}
+.ms-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--ms-subtle);
+  font-size: 13px;
+  font-weight: 550;
+}
+.ms-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 99px;
+  border: 0;
+  background: rgba(128, 120, 150, 0.35);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease;
+}
+.ms-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 0.16s ease;
+}
+.ms-switch.is-on {
+  background: var(--ms-accent);
+}
+.ms-switch.is-on::after {
+  transform: translateX(18px);
+}
+.ms-full-btn {
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--ms-border);
+  background: var(--ms-surface);
+  color: var(--ms-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ms-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(12px);
+  z-index: 90;
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: var(--ms-surface);
+  color: var(--ms-text);
+  border: 1px solid var(--ms-border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms-toast.is-show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.ms-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(12, 10, 20, 0.62);
+}
+.ms-modal.is-open {
+  display: flex;
+}
+.ms-modal-card {
+  width: min(460px, 100%);
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--ms-surface);
+  color: var(--ms-text);
+  border: 1px solid var(--ms-border);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+}
+.ms-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--ms-border);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ms-modal-tip {
+  padding: 9px 15px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--ms-accent-soft);
+  color: var(--ms-text);
+}
+.ms-modal-body {
+  padding: 12px 14px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  text-align: center;
+  background: var(--ms-subtle);
+  flex: 1;
+}
+.ms-modal-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  -webkit-touch-callout: default;
+  user-select: auto;
+}
+.ms-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--ms-border);
+}
+.ms-md-textarea {
+  width: 100%;
+  min-height: 220px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ms-border);
+  background: var(--ms-surface);
+  color: var(--ms-text);
+  font-family: ${FONT_STACK_MONO};
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+`
+}
+
+function buildMobileStudioClientScript(safeJson) {
+  return `
+(function () {
+  var STUDIO = ${safeJson};
+  var zh = isZhLocale(STUDIO.locale);
+  function L(z, e) { return zh ? z : e; }
+
+  var allMessages = Array.isArray(STUDIO.messages) ? STUDIO.messages : [];
+  var selectedSet = new Set(Array.isArray(STUDIO.defaultSelectedIds) ? STUDIO.defaultSelectedIds : []);
+  if (selectedSet.size === 0 && allMessages.length > 0) {
+    selectedSet.add(allMessages[allMessages.length - 1].id);
+  }
+
+  var state = Object.assign({}, DEFAULT_PREFS, STUDIO.prefs || {});
+  if (state.theme === 'follow' && !(STUDIO.hostTheme && STUDIO.hostTheme.tokens)) {
+    state.theme = STUDIO.hostMode === 'dark' ? 'wisteria-dark' : 'wisteria-light';
+  }
+  state.width = Number(state.width) === 640 ? 640 : 440;
+  state.tableOverflow = 'auto-card';
+  state.codeOverflow = 'wrap';
+
+  var activeSheet = null;
+  var searchQuery = '';
+  var lastCardResult = null;
+  var lastPngBlob = null;
+  var lastPngUrl = '';
+  var toastTimer = null;
+
+  var countBtn = document.getElementById('msCountBtn');
+  var addPrevBtn = document.getElementById('msAddPrevBtn');
+  var quickModeBtn = document.getElementById('msQuickModeBtn');
+  var stageEl = document.getElementById('msStage');
+  var scalerWrap = document.getElementById('msScalerWrap');
+  var scalerInner = document.getElementById('msScalerInner');
+  var backdropEl = document.getElementById('exportBackdrop');
+  var cardEl = document.getElementById('shareCard');
+  var chromeEl = document.getElementById('cardChrome');
+  var ribbonEl = document.getElementById('cardWorkflowRibbon');
+  var messagesEl = document.getElementById('cardMessages');
+  var exifEl = document.getElementById('cardExifBar');
+  var imprintEl = document.getElementById('cardImprint');
+  var exportBtn = document.getElementById('msExportBtn');
+  var sheetMask = document.getElementById('msSheetMask');
+  var sheetEl = document.getElementById('msSheet');
+  var sheetTitle = document.getElementById('msSheetTitle');
+  var sheetBody = document.getElementById('msSheetBody');
+  var sheetCloseBtn = document.getElementById('msSheetCloseBtn');
+  var toastEl = document.getElementById('msToast');
+
+  var pngModal = document.getElementById('msPngModal');
+  var pngImg = document.getElementById('msPngImg');
+  var pngMeta = document.getElementById('msPngMeta');
+  var pngShareBtn = document.getElementById('msPngShareBtn');
+  var pngDlLink = document.getElementById('msPngDlLink');
+  var pngCloseBtn = document.getElementById('msPngCloseBtn');
+
+  var mdModal = document.getElementById('msMdModal');
+  var mdTextarea = document.getElementById('msMdTextarea');
+  var mdCopyBtn = document.getElementById('msMdCopyBtn');
+  var mdCloseBtn = document.getElementById('msMdCloseBtn');
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove('is-show');
+    }, 2200);
+  }
+
+  function getSelectedMessages() {
+    return allMessages.filter(function (m) { return selectedSet.has(m.id); });
+  }
+
+  function getTurnOrder() {
+    var order = [];
+    for (var i = 0; i < allMessages.length; i++) {
+      var tn = allMessages[i].turn;
+      if (order.length === 0 || order[order.length - 1] !== tn) order.push(tn);
+    }
+    return order;
+  }
+
+  function findPreviousTurnNumber() {
+    var order = getTurnOrder();
+    if (order.length <= 1) return null;
+    var earliestIdx = -1;
+    for (var i = 0; i < allMessages.length; i++) {
+      if (selectedSet.has(allMessages[i].id)) {
+        earliestIdx = order.indexOf(allMessages[i].turn);
+        break;
+      }
+    }
+    if (earliestIdx <= 0) return null;
+    return order[earliestIdx - 1];
+  }
+
+  function applyQuickPreset(preset) {
+    selectedSet.clear();
+    if (allMessages.length === 0) return;
+    if (preset === 'latest-reply') {
+      for (var i = allMessages.length - 1; i >= 0; i--) {
+        if (allMessages[i].role === 'assistant') {
+          selectedSet.add(allMessages[i].id);
+          break;
+        }
+      }
+      if (selectedSet.size === 0) selectedSet.add(allMessages[allMessages.length - 1].id);
+    } else if (preset === 'latest-pair') {
+      var lastTurn = allMessages[allMessages.length - 1].turn;
+      allMessages.forEach(function (m) { if (m.turn === lastTurn) selectedSet.add(m.id); });
+    } else if (preset === 'recent3') {
+      var order = getTurnOrder();
+      var kept = new Set(order.slice(-3));
+      allMessages.forEach(function (m) { if (kept.has(m.turn)) selectedSet.add(m.id); });
+    } else if (preset === 'wf-outputs') {
+      var outs = allMessages.filter(function (m) { return m.isStepOutput; });
+      if (outs.length > 0) outs.forEach(function (m) { selectedSet.add(m.id); });
+      else allMessages.forEach(function (m) { selectedSet.add(m.id); });
+    } else if (preset === 'all') {
+      allMessages.forEach(function (m) { selectedSet.add(m.id); });
+    }
+    renderAll();
+  }
+
+  function updateQuickModeButton() {
+    var chosen = getSelectedMessages();
+    var isWf = STUDIO.context && STUDIO.context.scenario === 'workflow';
+    if (isWf) {
+      var allSelected = chosen.length === allMessages.length && allMessages.length > 0;
+      quickModeBtn.textContent = allSelected ? L('战报', 'Report') : L('全部', 'All');
+      quickModeBtn.dataset.nextMode = allSelected ? 'wf-outputs' : 'all';
+      return;
+    }
+    var hasUser = chosen.some(function (m) { return m.role === 'user'; });
+    quickModeBtn.textContent = hasUser ? L('仅回复', 'Replies') : L('含提问', 'With Q');
+    quickModeBtn.dataset.nextMode = hasUser ? 'reply-only' : 'with-user';
+  }
+
+  function fitCardToViewport() {
+    scalerInner.style.transform = 'none';
+    scalerWrap.style.height = 'auto';
+    var availW = Math.max(240, stageEl.clientWidth - 20);
+    var naturalW = backdropEl.offsetWidth || state.width;
+    var naturalH = backdropEl.offsetHeight || cardEl.offsetHeight || 300;
+    var ratio = naturalW > availW ? availW / naturalW : 1;
+    if (ratio < 0.999) {
+      scalerInner.style.transform = 'scale(' + ratio.toFixed(4) + ')';
+      scalerWrap.style.height = Math.ceil(naturalH * ratio) + 'px';
+    } else {
+      scalerInner.style.transform = 'none';
+      scalerWrap.style.height = naturalH + 'px';
+    }
+  }
+
+  function renderCard() {
+    var chosen = getSelectedMessages();
+    var payload = {
+      locale: STUDIO.locale,
+      title: STUDIO.title,
+      context: STUDIO.context,
+      messages: chosen,
+      prefs: state,
+      hostMode: STUDIO.hostMode,
+      hostTheme: STUDIO.hostTheme || null,
+      staticExport: true,
+      dateStamp: STUDIO.dateStamp,
+      uid: 'ms-' + Date.now().toString(36),
+    };
+    var card = buildCardInnerHtml(payload);
+    lastCardResult = card;
+
+    var tokens = (card.themeBundle && card.themeBundle.tokens) || THEME_TOKENS[card.effectiveTheme] || THEME_TOKENS.light;
+    document.body.dataset.pageDark = tokens.isDark ? '1' : '0';
+    document.documentElement.style.setProperty('--page-bg', tokens.canvasMatte);
+    document.documentElement.style.setProperty('--page-fg', tokens.text);
+
+    backdropEl.dataset.backdrop = state.backdrop || 'matte';
+    backdropEl.dataset.cardTheme = card.effectiveTheme;
+    backdropEl.dataset.cardDark = tokens.isDark ? 'true' : 'false';
+
+    var cssVars = buildThemeCssVarsRecord(tokens);
+    Object.keys(cssVars).forEach(function (k) {
+      backdropEl.style.setProperty(k, cssVars[k]);
+    });
+
+    cardEl.style.width = card.width + 'px';
+    cardEl.dataset.width = String(card.width);
+    cardEl.dataset.layout = state.layout || 'kettu';
+    cardEl.dataset.font = state.font || 'sans';
+
+    chromeEl.innerHTML = card.chromeHtml;
+    ribbonEl.innerHTML = card.ribbonHtml;
+    messagesEl.innerHTML = card.messagesHtml;
+    exifEl.innerHTML = card.exifHtml;
+    imprintEl.innerHTML = card.imprint.html;
+
+    // Attach lightweight quick-remove buttons when multiple messages are selected
+    if (chosen.length > 1) {
+      var msgNodes = messagesEl.querySelectorAll('.c-msg-kettu, .c-msg-qq');
+      msgNodes.forEach(function (node, idx) {
+        var m = chosen[idx];
+        if (!m) return;
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'ms-msg-remove';
+        rm.setAttribute('data-kettu-no-export', '1');
+        rm.setAttribute('aria-label', L('移除此条', 'Remove'));
+        rm.textContent = '×';
+        rm.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (selectedSet.size <= 1) return;
+          selectedSet.delete(m.id);
+          renderAll();
+        });
+        node.appendChild(rm);
+      });
+    }
+
+    countBtn.textContent = L('已选 ' + chosen.length + ' 条', chosen.length + ' msgs');
+    var prevTurn = findPreviousTurnNumber();
+    addPrevBtn.disabled = prevTurn == null;
+    updateQuickModeButton();
+    requestAnimationFrame(fitCardToViewport);
+  }
+
+  function getPreviewSnippet(md) {
+    var clean = String(md || '')
+      .replace(/\`\`\`[\\s\\S]*?\`\`\`/g, L(' [代码] ', ' [code] '))
+      .replace(/[#>*\`_\\[\\]]/g, '')
+      .replace(/\\s+/g, ' ')
+      .trim();
+    return clean.length > 80 ? clean.slice(0, 80) + '…' : (clean || L('（空消息）', '(Empty)'));
+  }
+
+  function renderSheetContent() {
+    if (!activeSheet) return;
+    sheetBody.innerHTML = '';
+
+    if (activeSheet === 'messages') {
+      sheetTitle.textContent = L('选择消息（' + selectedSet.size + '/' + allMessages.length + '）', 'Select Messages (' + selectedSet.size + '/' + allMessages.length + ')');
+      var searchInput = document.createElement('input');
+      searchInput.className = 'ms-search';
+      searchInput.type = 'search';
+      searchInput.placeholder = L('搜索消息关键词…', 'Filter messages…');
+      searchInput.value = searchQuery;
+      searchInput.addEventListener('input', function () {
+        searchQuery = searchInput.value;
+        renderMessagePickerList(listBox);
+      });
+      sheetBody.appendChild(searchInput);
+
+      var isWf = STUDIO.context && STUDIO.context.scenario === 'workflow';
+      var presets = [
+        { id: 'latest-reply', label: L('仅最新回复', 'Latest Reply') },
+        { id: 'latest-pair', label: L('最新问答', 'Latest Q&A') },
+        { id: 'recent3', label: L('最近 3 轮', 'Last 3 Turns') },
+        isWf ? { id: 'wf-outputs', label: L('工作流战报', 'Stage Report') } : { id: 'all', label: L('全选', 'All') },
+      ];
+      var chipRow = document.createElement('div');
+      chipRow.className = 'ms-chip-row';
+      presets.forEach(function (pr) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ms-chip';
+        b.textContent = pr.label;
+        b.addEventListener('click', function () {
+          applyQuickPreset(pr.id);
+        });
+        chipRow.appendChild(b);
+      });
+      sheetBody.appendChild(chipRow);
+
+      var listBox = document.createElement('div');
+      listBox.className = 'ms-msg-list';
+      renderMessagePickerList(listBox);
+      sheetBody.appendChild(listBox);
+      return;
+    }
+
+    if (activeSheet === 'theme') {
+      sheetTitle.textContent = L('主题与版面', 'Theme & Layout');
+      var tLabel = document.createElement('div');
+      tLabel.className = 'ms-sec-label';
+      tLabel.textContent = L('纸色主题', 'Paper Theme');
+      sheetBody.appendChild(tLabel);
+
+      var grid = document.createElement('div');
+      grid.className = 'ms-theme-grid';
+      var themeItems = THEMES.filter(function (th) { return th.id !== 'follow'; });
+      if (STUDIO.hostTheme && STUDIO.hostTheme.tokens) {
+        var hostBundle = buildHostCardTheme(STUDIO.hostMode, STUDIO.hostTheme.tokens);
+        themeItems = [{ id: 'follow', name: '套用当前 Kettu', enName: 'Follow Kettu', dots: [hostBundle.tokens.bg, hostBundle.tokens.accent] }].concat(themeItems);
+      }
+      themeItems.forEach(function (th) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ms-theme-card' + (state.theme === th.id ? ' is-active' : '');
+        btn.dataset.themeId = th.id;
+        btn.innerHTML = '<span class="ms-swatch" style="background:' + th.dots[0] + '"><span class="ms-swatch-dot" style="background:' + th.dots[1] + '"></span></span><span>' + escapeHtml(zh ? th.name : th.enName) + '</span>';
+        btn.addEventListener('click', function () {
+          state.theme = th.id;
+          renderAll();
+        });
+        grid.appendChild(btn);
+      });
+      sheetBody.appendChild(grid);
+
+      appendChipGroup(sheetBody, L('画布底衬', 'Backdrop'), [
+        { val: 'none', label: L('无底衬', 'None') },
+        { val: 'matte', label: L('素纸', 'Matte') },
+        { val: 'ambient', label: L('氛围渐变', 'Ambient') },
+      ], state.backdrop, function (v) { state.backdrop = v; renderAll(); });
+
+      appendChipGroup(sheetBody, L('导出宽度', 'Card Width'), [
+        { val: 440, label: L('440px 手机', '440px Mobile') },
+        { val: 640, label: L('640px 标准', '640px Standard') },
+      ], state.width, function (v) { state.width = Number(v); renderAll(); });
+      return;
+    }
+
+    if (activeSheet === 'imprint') {
+      sheetTitle.textContent = L('印记与窗口', 'Imprint & Chrome');
+      appendToggle(sheetBody, L('显示底部印记', 'Show Bottom Imprint'), state.showImprint !== false, function (v) {
+        state.showImprint = v;
+        renderAll();
+      });
+
+      appendChipGroup(sheetBody, L('印记工艺', 'Imprint Craft'), [
+        { val: 'deboss', label: L('盲压钢印', 'Blind Deboss') },
+        { val: 'engraved', label: L('精细蚀刻', 'Fine Engraved') },
+        { val: 'seal', label: L('居中压印', 'Centered Crest') },
+        { val: 'wax', label: L('信封火漆', 'Wax Seal') },
+      ], state.stampStyle, function (v) { state.showImprint = true; state.stampStyle = v; renderAll(); });
+
+      if (state.stampStyle === 'wax') {
+        var wLabel = document.createElement('div');
+        wLabel.className = 'ms-sec-label';
+        wLabel.textContent = L('火漆色釉', 'Wax Pigment');
+        sheetBody.appendChild(wLabel);
+        var wRow = document.createElement('div');
+        wRow.className = 'ms-wax-row';
+        WAX_PIGMENTS.forEach(function (wp) {
+          var dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'ms-wax-dot' + (state.waxColor === wp.id ? ' is-active' : '');
+          dot.style.background = wp.swatch;
+          dot.title = zh ? wp.name : wp.enName;
+          dot.setAttribute('aria-label', zh ? wp.name : wp.enName);
+          dot.addEventListener('click', function () {
+            state.waxColor = wp.id;
+            renderAll();
+          });
+          wRow.appendChild(dot);
+        });
+        sheetBody.appendChild(wRow);
+      }
+
+      appendChipGroup(sheetBody, L('压痕力度', 'Deboss Depth'), [
+        { val: 'subtle', label: L('轻柔', 'Subtle') },
+        { val: 'crisp', label: L('清脆', 'Crisp') },
+        { val: 'deep', label: L('深压', 'Deep') },
+      ], state.stampDepth, function (v) { state.stampDepth = v; renderAll(); });
+
+      appendChipGroup(sheetBody, L('顶栏样式', 'Window Header'), [
+        { val: 'auto', label: L('自动', 'Auto') },
+        { val: 'macos', label: 'macOS' },
+        { val: 'qq', label: L('QQ 顶栏', 'Chat') },
+        { val: 'editorial', label: L('杂志极简', 'Editorial') },
+        { val: 'none', label: L('隐藏', 'None') },
+      ], state.titleBar, function (v) { state.titleBar = v; renderAll(); });
+
+      appendChipGroup(sheetBody, L('消息排版', 'Message Layout'), [
+        { val: 'kettu', label: L('Kettu 流', 'Stream') },
+        { val: 'qq', label: L('QQ 气泡', 'Bubbles') },
+      ], state.layout, function (v) { state.layout = v; renderAll(); });
+      return;
+    }
+
+    if (activeSheet === 'more') {
+      sheetTitle.textContent = L('更多选项', 'More Options');
+      appendToggle(sheetBody, L('显示发送者头像与名称', 'Show Sender Avatar & Name'), state.showIdentity !== false, function (v) {
+        state.showIdentity = v;
+        renderAll();
+      });
+      appendToggle(sheetBody, L('显示模型与费用 EXIF', 'Show Model & Cost EXIF'), state.showMeta !== false, function (v) {
+        state.showMeta = v;
+        renderAll();
+      });
+      appendToggle(sheetBody, L('附带工具调用摘要', 'Include Tool Trace'), state.showTools === true, function (v) {
+        state.showTools = v;
+        renderAll();
+      });
+      appendToggle(sheetBody, L('显示印记日期戳', 'Show Stamp Date'), state.showStampDate !== false, function (v) {
+        state.showStampDate = v;
+        renderAll();
+      });
+
+      appendChipGroup(sheetBody, L('费用货币', 'Currency'), [
+        { val: 'USD', label: 'USD $' },
+        { val: 'CNY', label: 'CNY ¥' },
+        { val: 'JPY', label: 'JPY ¥' },
+        { val: 'EUR', label: 'EUR €' },
+      ], state.currency, function (v) {
+        state.currency = v;
+        state.currencyMode = v === 'USD' ? 'usd-only' : 'dual';
+        renderAll();
+      });
+
+      var copyMdBtn = document.createElement('button');
+      copyMdBtn.type = 'button';
+      copyMdBtn.className = 'ms-full-btn';
+      copyMdBtn.textContent = L('复制 Markdown 文本', 'Copy Markdown Text');
+      copyMdBtn.addEventListener('click', handleCopyMarkdown);
+      sheetBody.appendChild(copyMdBtn);
+    }
+  }
+
+  function renderMessagePickerList(container) {
+    container.innerHTML = '';
+    var q = searchQuery.trim().toLowerCase();
+    var isWf = STUDIO.context && STUDIO.context.scenario === 'workflow';
+    var isBot = STUDIO.context && STUDIO.context.scenario === 'bot';
+    var botName = (STUDIO.context && STUDIO.context.botName) || 'Kettu';
+    // Show newest first for effortless thumb selection
+    var list = allMessages.slice().reverse().filter(function (m) {
+      if (!q) return true;
+      return String(m.markdown || '').toLowerCase().indexOf(q) !== -1;
+    });
+    if (list.length === 0) {
+      var empty = document.createElement('div');
+      empty.style.cssText = 'padding:20px;text-align:center;font-size:12.5px;opacity:0.65';
+      empty.textContent = L('没有匹配的消息', 'No matching messages');
+      container.appendChild(empty);
+      return;
+    }
+    list.forEach(function (m) {
+      var on = selectedSet.has(m.id);
+      var item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'ms-msg-item' + (on ? ' is-selected' : '');
+      item.dataset.msgId = m.id;
+      var tag = isWf
+        ? 'Step ' + String(m.stepNum || m.turn || 1).padStart(2, '0') + (m.stepName ? ' · ' + m.stepName : '')
+        : L('第 ' + (m.turn || 1) + ' 轮', 'Turn ' + (m.turn || 1));
+      var who = m.role === 'user'
+        ? L('提问', 'Prompt')
+        : isBot ? '@' + botName : getAgentBadgeMeta(m.agent).label;
+      item.innerHTML =
+        '<span class="ms-msg-check">' + (on ? '✓' : '') + '</span>' +
+        '<div style="min-width:0;flex:1"><div class="ms-msg-meta"><span>' + escapeHtml(tag) + '</span><span>·</span><span>' + escapeHtml(who) + '</span></div>' +
+        '<div class="ms-msg-text">' + escapeHtml(getPreviewSnippet(m.markdown)) + '</div></div>';
+      item.addEventListener('click', function () {
+        if (selectedSet.has(m.id)) {
+          if (selectedSet.size <= 1) {
+            showToast(L('至少保留 1 条消息', 'Keep at least 1 message'));
+            return;
+          }
+          selectedSet.delete(m.id);
+        } else {
+          selectedSet.add(m.id);
+        }
+        renderAll();
+      });
+      container.appendChild(item);
+    });
+  }
+
+  function appendChipGroup(parent, label, items, current, onPick) {
+    var sec = document.createElement('div');
+    var lbl = document.createElement('div');
+    lbl.className = 'ms-sec-label';
+    lbl.textContent = label;
+    var row = document.createElement('div');
+    row.className = 'ms-chip-row';
+    items.forEach(function (it) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ms-chip' + (String(current) === String(it.val) ? ' is-active' : '');
+      btn.dataset.chipVal = String(it.val);
+      btn.textContent = it.label;
+      btn.addEventListener('click', function () { onPick(it.val); });
+      row.appendChild(btn);
+    });
+    sec.appendChild(lbl);
+    sec.appendChild(row);
+    parent.appendChild(sec);
+  }
+
+  function appendToggle(parent, label, checked, onChange) {
+    var row = document.createElement('div');
+    row.className = 'ms-toggle-row';
+    var span = document.createElement('span');
+    span.textContent = label;
+    var sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'ms-switch' + (checked ? ' is-on' : '');
+    sw.setAttribute('aria-pressed', checked ? 'true' : 'false');
+    sw.addEventListener('click', function () { onChange(!checked); });
+    row.appendChild(span);
+    row.appendChild(sw);
+    parent.appendChild(row);
+  }
+
+  function openSheet(name) {
+    if (activeSheet === name) {
+      closeSheet();
+      return;
+    }
+    activeSheet = name;
+    document.querySelectorAll('.ms-dock-btn').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.sheet === name);
+    });
+    renderSheetContent();
+    sheetMask.classList.add('is-open');
+    sheetEl.classList.add('is-open');
+  }
+
+  function closeSheet() {
+    activeSheet = null;
+    document.querySelectorAll('.ms-dock-btn').forEach(function (b) { b.classList.remove('is-active'); });
+    sheetMask.classList.remove('is-open');
+    sheetEl.classList.remove('is-open');
+  }
+
+  function renderAll() {
+    renderCard();
+    if (activeSheet) renderSheetContent();
+  }
+
+  async function handleCopyMarkdown() {
+    var md = buildMarkdownExport({
+      title: STUDIO.title,
+      context: STUDIO.context,
+      messages: getSelectedMessages(),
+      prefs: state,
+    });
+    var copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(md);
+        copied = true;
+      }
+    } catch (e) {
+      copied = false;
+    }
+    if (copied) {
+      showToast(L('已复制 Markdown 到剪贴板', 'Markdown copied to clipboard'));
+      closeSheet();
+      return;
+    }
+    closeSheet();
+    mdTextarea.value = md;
+    mdModal.classList.add('is-open');
+    setTimeout(function () {
+      mdTextarea.focus();
+      mdTextarea.select();
+    }, 60);
+  }
+
+  function loadImage(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function (e) { reject(e); };
+      img.src = src;
+    });
+  }
+
+  function svgToDataUrl(svgStr) {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function isCanvasMostlyUniform(ctx, x, y, w, h) {
+    try {
+      var sw = Math.max(1, Math.min(w, 240));
+      var sh = Math.max(1, Math.min(h, 240));
+      var data = ctx.getImageData(x, y, sw, sh).data;
+      if (!data || data.length < 16) return true;
+      var r0 = data[0], g0 = data[1], b0 = data[2], a0 = data[3];
+      var diffCount = 0;
+      for (var i = 4; i < data.length; i += 16) {
+        if (Math.abs(data[i] - r0) + Math.abs(data[i + 1] - g0) + Math.abs(data[i + 2] - b0) + Math.abs(data[i + 3] - a0) > 18) {
+          diffCount++;
+          if (diffCount > 12) return false;
+        }
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function inlineSvgUses(root) {
+    var uses = root.querySelectorAll('use');
+    uses.forEach(function (useEl) {
+      var href = useEl.getAttribute('href') || useEl.getAttribute('xlink:href');
+      if (!href || href.charAt(0) !== '#') return;
+      var sym = document.getElementById(href.slice(1));
+      if (!sym) return;
+      var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.innerHTML = sym.innerHTML;
+      useEl.parentNode.replaceChild(g, useEl);
+    });
+  }
+
+  function wrapCanvasText(ctx, text, maxW) {
+    var lines = [];
+    var paras = String(text || '').split('\\n');
+    for (var p = 0; p < paras.length; p++) {
+      var line = '';
+      var chars = Array.from(paras[p]);
+      if (chars.length === 0) { lines.push(''); continue; }
+      for (var i = 0; i < chars.length; i++) {
+        var test = line + chars[i];
+        if (ctx.measureText(test).width > maxW && line.length > 0) {
+          lines.push(line);
+          line = chars[i];
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+
+  async function renderPureCanvasFallback(scale, cardRes, chosen) {
+    var t = (cardRes.themeBundle && cardRes.themeBundle.tokens) || THEME_TOKENS[cardRes.effectiveTheme] || THEME_TOKENS['wisteria-light'];
+    var pad = state.backdrop === 'none' ? 0 : (cardRes.width <= 440 ? 14 : 24);
+    var cardW = cardRes.width;
+    var innerPad = cardW <= 440 ? 18 : 26;
+    var textW = cardW - innerPad * 2;
+    var mctx = document.createElement('canvas').getContext('2d');
+    var blocks = [];
+    var y = 52;
+    for (var i = 0; i < chosen.length; i++) {
+      var m = chosen[i];
+      y += 24;
+      mctx.font = '14px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+      var lines = wrapCanvasText(mctx, m.markdown || '', m.role === 'user' ? textW - 28 : textW);
+      var boxH = Math.max(24, lines.length * 22) + (m.role === 'user' ? 22 : 6);
+      blocks.push({ msg: m, lines: lines, height: boxH });
+      y += boxH + 16;
+    }
+    var bodyH = Math.max(120, y + 12);
+    var impH = (cardRes.imprint && cardRes.imprint.height) || 0;
+    var totalW = cardW + pad * 2;
+    var totalH = bodyH + impH + pad * 2;
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(totalW * scale);
+    canvas.height = Math.round(totalH * scale);
+    var ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.fillStyle = state.backdrop === 'none' ? t.bg : t.canvasMatte;
+    ctx.fillRect(0, 0, totalW, totalH);
+    ctx.save();
+    roundRectPath(ctx, pad, pad, cardW, bodyH + impH, 16);
+    ctx.fillStyle = t.bg;
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = t.bgChrome;
+    ctx.fillRect(pad, pad, cardW, 46);
+    ctx.fillStyle = t.text;
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+    ctx.fillText(String(STUDIO.title || 'Kettu Share').slice(0, 34), pad + innerPad, pad + 28);
+    var cy = pad + 64;
+    var isBot = STUDIO.context && STUDIO.context.scenario === 'bot';
+    for (var b = 0; b < blocks.length; b++) {
+      var blk = blocks[b];
+      var isU = blk.msg.role === 'user';
+      ctx.fillStyle = t.textMuted;
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+      var who = isU ? (state.userName || 'You') : (isBot ? (state.botName || (STUDIO.context && STUDIO.context.botName) || 'Kettu') : getAgentBadgeMeta(blk.msg.agent).label);
+      ctx.fillText(who, pad + innerPad, cy);
+      cy += 10;
+      if (isU) {
+        roundRectPath(ctx, pad + innerPad, cy, textW, blk.height, 12);
+        ctx.fillStyle = t.bgUserBubble;
+        ctx.fill();
+      }
+      ctx.fillStyle = t.text;
+      ctx.font = '14px -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif';
+      var ty = cy + (isU ? 24 : 16);
+      var tx = pad + innerPad + (isU ? 14 : 0);
+      for (var li = 0; li < blk.lines.length; li++) {
+        ctx.fillText(blk.lines[li], tx, ty);
+        ty += 22;
+      }
+      cy += blk.height + 16;
+    }
+    if (cardRes.imprint && cardRes.imprint.standaloneSvg && impH > 0) {
+      try {
+        var impImg = await loadImage(svgToDataUrl(cardRes.imprint.standaloneSvg));
+        ctx.drawImage(impImg, pad, pad + bodyH, cardW, impH);
+      } catch (e) {}
+    }
+    ctx.restore();
+    return canvas;
+  }
+
+  async function renderStudioPng() {
+    closeSheet();
+    var chosen = getSelectedMessages();
+    if (!lastCardResult || chosen.length === 0) {
+      showToast(L('请先选择至少 1 条消息', 'Select at least 1 message'));
+      return;
+    }
+    exportBtn.disabled = true;
+    var prevBtnText = exportBtn.textContent;
+    exportBtn.textContent = L('合成中…', 'Rendering…');
+    try {
+      var scale = 2;
+      var cardRes = lastCardResult;
+      var tokens = (cardRes.themeBundle && cardRes.themeBundle.tokens) || THEME_TOKENS[cardRes.effectiveTheme] || THEME_TOKENS['wisteria-light'];
+      var cardW = cardRes.width;
+      var pad = state.backdrop === 'none' ? 0 : (cardW <= 440 ? 14 : 24);
+
+      // Measure unscaled DOM height without imprint and without quick-remove buttons
+      var prevTransform = scalerInner.style.transform;
+      var prevImpDisp = imprintEl.style.display;
+      scalerInner.style.transform = 'none';
+      imprintEl.style.display = 'none';
+      var bodyH = Math.ceil(cardEl.getBoundingClientRect().height);
+      var clone = cardEl.cloneNode(true);
+      var cloneImp = clone.querySelector('#cardImprint');
+      if (cloneImp) cloneImp.remove();
+      clone.querySelectorAll('[data-kettu-no-export="1"]').forEach(function (el) { el.remove(); });
+      inlineSvgUses(clone);
+      imprintEl.style.display = prevImpDisp;
+      scalerInner.style.transform = prevTransform;
+      fitCardToViewport();
+
+      var cardCss = document.getElementById('msCardCss') ? document.getElementById('msCardCss').textContent : '';
+      var cssVarsRec = buildThemeCssVarsRecord(tokens);
+      var varsCss = '.export-backdrop{' + Object.keys(cssVarsRec).map(function (k) { return k + ':' + cssVarsRec[k] + ';'; }).join('') + '}';
+      var safeCss = '<![CDATA[\\n' + (cardCss + '\\n' + varsCss).replace(/\\]\\]>/g, ']]]]><![CDATA[>') + '\\n]]>';
+      var serialized = new XMLSerializer().serializeToString(clone);
+      var foSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + cardW + '" height="' + bodyH + '">' +
+        '<foreignObject x="0" y="0" width="100%" height="100%">' +
+        '<div xmlns="http://www.w3.org/1999/xhtml" class="export-backdrop" data-card-theme="' + escapeHtml(cardRes.effectiveTheme) + '" data-card-dark="' + (tokens.isDark ? 'true' : 'false') + '" style="padding:0;background:transparent;">' +
+        '<style>' + safeCss + '</style>' + serialized + '</div></foreignObject></svg>';
+
+      var impH = (cardRes.imprint && cardRes.imprint.height) || 0;
+      var totalW = cardW + pad * 2;
+      var totalH = bodyH + impH + pad * 2;
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(totalW * scale);
+      canvas.height = Math.round(totalH * scale);
+      var ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = state.backdrop === 'none' ? tokens.bg : tokens.canvasMatte;
+      ctx.fillRect(0, 0, totalW, totalH);
+
+      var usedFallback = false;
+      try {
+        var bodyImg = await loadImage(svgToDataUrl(foSvg));
+        ctx.save();
+        roundRectPath(ctx, pad, pad, cardW, bodyH + impH, 16);
+        ctx.fillStyle = tokens.bg;
+        ctx.fill();
+        ctx.clip();
+        ctx.drawImage(bodyImg, pad, pad, cardW, bodyH);
+        if (cardRes.imprint && cardRes.imprint.standaloneSvg && impH > 0) {
+          var impImg = await loadImage(svgToDataUrl(cardRes.imprint.standaloneSvg));
+          ctx.drawImage(impImg, pad, pad + bodyH, cardW, impH);
+        }
+        ctx.restore();
+        if (isCanvasMostlyUniform(ctx, Math.round((pad + 16) * scale), Math.round((pad + 16) * scale), Math.round((cardW - 32) * scale), Math.round(Math.min(bodyH - 24, 200) * scale))) {
+          usedFallback = true;
+        }
+      } catch (err) {
+        usedFallback = true;
+      }
+
+      if (usedFallback) {
+        canvas = await renderPureCanvasFallback(scale, cardRes, chosen);
+      }
+
+      lastPngUrl = canvas.toDataURL('image/png');
+      lastPngBlob = await new Promise(function (res) { canvas.toBlob(res, 'image/png'); });
+      window.__KETTU_MOBILE_STUDIO_LAST_EXPORT__ = {
+        usedFallback: usedFallback,
+        width: canvas.width,
+        height: canvas.height,
+        bytes: lastPngBlob ? lastPngBlob.size : 0,
+      };
+      pngImg.src = lastPngUrl;
+      var kb = lastPngBlob ? Math.round(lastPngBlob.size / 1024) : 0;
+      pngMeta.textContent = canvas.width + '×' + canvas.height + (kb ? ' · ' + kb + ' KB' : '');
+      var safeName = 'kettu-share-' + String(STUDIO.title || 'card').replace(/[^\\w\\u4e00-\\u9fa5-]+/g, '-').slice(0, 28) + '.png';
+      pngDlLink.href = lastPngUrl;
+      pngDlLink.download = safeName;
+      var canShare = Boolean(navigator.share && lastPngBlob && typeof File !== 'undefined');
+      pngShareBtn.style.display = canShare ? '' : 'none';
+      pngModal.classList.add('is-open');
+    } catch (err) {
+      showToast(L('出图失败：', 'Export failed: ') + (err && err.message ? err.message : String(err)));
+    } finally {
+      exportBtn.disabled = false;
+      exportBtn.textContent = prevBtnText;
+    }
+  }
+
+  // Event bindings
+  countBtn.addEventListener('click', function () { openSheet('messages'); });
+  addPrevBtn.addEventListener('click', function () {
+    var prevTurn = findPreviousTurnNumber();
+    if (prevTurn == null) return;
+    allMessages.forEach(function (m) { if (m.turn === prevTurn) selectedSet.add(m.id); });
+    renderAll();
+    showToast(L('已带入第 ' + prevTurn + ' 轮', 'Added turn ' + prevTurn));
+  });
+  quickModeBtn.addEventListener('click', function () {
+    var nextMode = quickModeBtn.dataset.nextMode;
+    if (nextMode === 'wf-outputs' || nextMode === 'all') {
+      applyQuickPreset(nextMode);
+      return;
+    }
+    var chosen = getSelectedMessages();
+    var turns = new Set(chosen.map(function (m) { return m.turn; }));
+    if (nextMode === 'reply-only') {
+      var replies = chosen.filter(function (m) { return m.role !== 'user'; });
+      if (replies.length > 0) {
+        selectedSet.clear();
+        replies.forEach(function (m) { selectedSet.add(m.id); });
+        renderAll();
+      } else {
+        showToast(L('当前已无提问消息', 'No user prompt selected'));
+      }
+    } else if (nextMode === 'with-user') {
+      allMessages.forEach(function (m) { if (turns.has(m.turn)) selectedSet.add(m.id); });
+      renderAll();
+    }
+  });
+
+  document.querySelectorAll('.ms-dock-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { openSheet(btn.dataset.sheet); });
+  });
+  sheetMask.addEventListener('click', closeSheet);
+  sheetCloseBtn.addEventListener('click', closeSheet);
+  exportBtn.addEventListener('click', renderStudioPng);
+
+  pngCloseBtn.addEventListener('click', function () { pngModal.classList.remove('is-open'); });
+  pngModal.addEventListener('click', function (ev) { if (ev.target === pngModal) pngModal.classList.remove('is-open'); });
+  pngShareBtn.addEventListener('click', async function () {
+    if (!lastPngBlob || !navigator.share) return;
+    try {
+      var f = new File([lastPngBlob], pngDlLink.download || 'kettu-share.png', { type: 'image/png' });
+      if (navigator.canShare && !navigator.canShare({ files: [f] })) return;
+      await navigator.share({ files: [f], title: STUDIO.title || 'Kettu Share' });
+    } catch (e) {}
+  });
+
+  mdCloseBtn.addEventListener('click', function () { mdModal.classList.remove('is-open'); });
+  mdModal.addEventListener('click', function (ev) { if (ev.target === mdModal) mdModal.classList.remove('is-open'); });
+  mdCopyBtn.addEventListener('click', async function () {
+    mdTextarea.select();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(mdTextarea.value);
+      } else {
+        document.execCommand('copy');
+      }
+      showToast(L('已复制 Markdown', 'Copied Markdown'));
+    } catch (e) {
+      showToast(L('请长按文本框全选复制', 'Long-press text to copy'));
+    }
+  });
+
+  if (typeof ResizeObserver !== 'undefined') {
+    var ro = new ResizeObserver(function () { fitCardToViewport(); });
+    ro.observe(stageEl);
+  }
+  window.addEventListener('resize', fitCardToViewport);
+
+  renderAll();
+})();
+`
+}
+
+function buildMobileStudioHtml(payload) {
+  const zh = isZhLocale(payload.locale)
+  const ctx = payload.context || {}
+  const prefs = Object.assign({}, DEFAULT_PREFS, payload.prefs || {}, {
+    width: Number((payload.prefs && payload.prefs.width) || 440) === 640 ? 640 : 440,
+    tableOverflow: 'auto-card',
+    codeOverflow: 'wrap',
+  })
+  const hostMode = (payload.hostTheme && payload.hostTheme.mode) || payload.hostMode || 'light'
+  const hostTokens = (payload.hostTheme && payload.hostTheme.tokens) || null
+  if (prefs.theme === 'follow' && !hostTokens) {
+    prefs.theme = hostMode === 'dark' ? 'wisteria-dark' : 'wisteria-light'
+  }
+  prefs.botAvatarDataUrl = resolveBotAvatarDataUrl(ctx, prefs)
+
+  // Pack up to latest 60 sanitized messages (~30 turns)
+  const rawMessages = Array.isArray(payload.messages) ? payload.messages : []
+  const packedMessages = rawMessages.slice(-60).map((m) => ({
+    id: String(m.id || ''),
+    turn: Number(m.turn || 1),
+    stepId: m.stepId || null,
+    stepNum: m.stepNum || null,
+    stepName: m.stepName || null,
+    isStepOutput: Boolean(m.isStepOutput),
+    role: m.role === 'user' ? 'user' : 'assistant',
+    agent: m.agent || '',
+    model: m.model || '',
+    effort: m.effort || '',
+    telemetry: m.telemetry || null,
+    toolTrace: Array.isArray(m.toolTrace) ? m.toolTrace.slice(0, 6) : [],
+    toolSummary: m.toolSummary || '',
+    markdown: String(m.markdown || '').slice(0, 18000),
+  }))
+
+  let defaultSelectedIds = Array.isArray(payload.defaultSelectedIds)
+    ? payload.defaultSelectedIds.filter((id) => packedMessages.some((m) => m.id === id))
+    : []
+  if (defaultSelectedIds.length === 0 && packedMessages.length > 0) {
+    if (ctx.scenario === 'workflow') {
+      const outs = packedMessages.filter((m) => m.isStepOutput).map((m) => m.id)
+      defaultSelectedIds = outs.length > 0 ? outs : packedMessages.slice(-2).map((m) => m.id)
+    } else {
+      const lastTurn = packedMessages[packedMessages.length - 1].turn
+      defaultSelectedIds = packedMessages.filter((m) => m.turn === lastTurn).map((m) => m.id)
+    }
+  }
+
+  const titleRaw = String(payload.title || ctx.title || 'Kettu Share').slice(0, 120)
+  const dateStamp = payload.dateStamp || formatDateStamp(payload.timestamp)
+  const themeBundle = resolveCardThemeBundle(prefs.theme, hostMode, hostTokens)
+  const tokens = themeBundle.tokens
+  const extraThemes = themeBundle.id === 'host' ? { host: tokens } : null
+
+  const studioData = {
+    locale: zh ? 'zh-CN' : 'en',
+    title: titleRaw,
+    dateStamp,
+    hostMode,
+    hostTheme: hostTokens ? { mode: hostMode, tokens: hostTokens } : null,
+    context: {
+      scenario: ctx.scenario || 'bot',
+      title: ctx.title || titleRaw,
+      botId: ctx.botId || null,
+      botName: ctx.botName || 'Kettu',
+      projectName: ctx.projectName || null,
+      branch: ctx.branch || null,
+      prLabel: ctx.prLabel || '',
+      changedFiles: ctx.changedFiles != null ? ctx.changedFiles : null,
+      workflowName: ctx.workflowName || null,
+      steps: Array.isArray(ctx.steps) ? ctx.steps.slice(0, 16) : [],
+      turnCount: ctx.turnCount || packedMessages.length,
+    },
+    prefs: {
+      theme: prefs.theme,
+      backdrop: prefs.backdrop || 'matte',
+      font: prefs.font || 'sans',
+      width: prefs.width,
+      titleBar: prefs.titleBar || 'auto',
+      layout: prefs.layout || 'kettu',
+      showIdentity: prefs.showIdentity !== false,
+      showAvatars: prefs.showAvatars !== false,
+      botName: prefs.botName || '',
+      userName: prefs.userName || 'You',
+      botAvatarDataUrl: prefs.botAvatarDataUrl || '',
+      userAvatarDataUrl: prefs.userAvatarDataUrl || '',
+      showTools: prefs.showTools === true,
+      showWorkflowRibbon: prefs.showWorkflowRibbon !== false,
+      showMeta: prefs.showMeta !== false,
+      metaPlacement: prefs.metaPlacement || 'exif',
+      showAgent: prefs.showAgent !== false,
+      showModel: prefs.showModel !== false,
+      showEffort: prefs.showEffort !== false,
+      showDuration: prefs.showDuration !== false,
+      showTps: prefs.showTps !== false,
+      showTokens: prefs.showTokens !== false,
+      tokenFormat: prefs.tokenFormat || 'compact',
+      showCost: prefs.showCost !== false,
+      currency: prefs.currency || 'USD',
+      currencyMode: prefs.currencyMode || 'usd-only',
+      fxRates: prefs.fxRates || DEFAULT_PREFS.fxRates,
+      showImprint: prefs.showImprint !== false,
+      stampStyle: prefs.stampStyle || 'deboss',
+      stampDepth: prefs.stampDepth || 'crisp',
+      waxColor: prefs.waxColor || 'burgundy',
+      imprintTitle: prefs.imprintTitle || 'SHARED VIA KETTU',
+      imprintSub: prefs.imprintSub == null ? 'WHERE THOUGHTS BECOME ACTION' : prefs.imprintSub,
+      showStampDate: prefs.showStampDate !== false,
+      mdStyle: prefs.mdStyle || 'quote',
+    },
+    messages: packedMessages,
+    defaultSelectedIds,
+  }
+
+  const safeJson = serializeForInlineScript(studioData)
+  const safeCardCoreRuntime = String(MOBILE_STUDIO_CARD_CORE_SRC || '').replace(/<\/script>/gi, '<\\/script>')
+  const scenarioBadge =
+    ctx.scenario === 'workflow'
+      ? zh ? '工作流' : 'Workflow'
+      : ctx.scenario === 'project'
+        ? zh ? '项目' : 'Project'
+        : 'Bot'
+
+  return `<!doctype html>
+<html lang="${zh ? 'zh-CN' : 'en'}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>${escapeHtml(titleRaw)} — Kettu Share</title>
+  <style id="msCardCss">${buildStandaloneArtifactCss(extraThemes)}</style>
+  <style id="msChromeCss">${buildMobileStudioChromeCss()}</style>
+</head>
+<body data-page-dark="${tokens.isDark ? '1' : '0'}" style="--page-bg:${tokens.canvasMatte};--page-fg:${tokens.text}">
+  <div class="ms-app">
+    <header class="ms-topbar" data-kettu-no-export="1">
+      <div class="ms-top-left">
+        <button type="button" class="ms-pill-btn is-accent" id="msCountBtn">${zh ? '已选 0 条' : '0 msgs'}</button>
+        <button type="button" class="ms-pill-btn" id="msAddPrevBtn">${zh ? '+ 上1轮' : '+ Prev'}</button>
+      </div>
+      <div class="ms-top-right">
+        <button type="button" class="ms-pill-btn" id="msQuickModeBtn">${zh ? '仅回复' : 'Replies'}</button>
+        <span class="ms-scenario-tag">${escapeHtml(scenarioBadge)}</span>
+      </div>
+    </header>
+
+    <main class="ms-stage" id="msStage">
+      <div class="ms-scaler-wrap" id="msScalerWrap">
+        <div class="ms-scaler-inner" id="msScalerInner">
+          <div class="export-backdrop" id="exportBackdrop" data-backdrop="${escapeHtml(prefs.backdrop || 'matte')}" data-card-theme="${escapeHtml(themeBundle.id)}" data-card-dark="${tokens.isDark ? 'true' : 'false'}">
+            <article class="share-card" id="shareCard" style="width:${prefs.width}px" data-width="${prefs.width}" data-layout="${escapeHtml(prefs.layout || 'kettu')}" data-font="${escapeHtml(prefs.font || 'sans')}">
+              <div class="card-chrome" id="cardChrome"></div>
+              <div class="card-workflow-ribbon" id="cardWorkflowRibbon"></div>
+              <div class="card-messages" id="cardMessages"></div>
+              <div class="card-exif-bar" id="cardExifBar"></div>
+              <footer class="card-imprint" id="cardImprint"></footer>
+            </article>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <nav class="ms-dock" data-kettu-no-export="1" aria-label="${zh ? '卡片配置' : 'Card controls'}">
+      <div class="ms-dock-tabs">
+        <button type="button" class="ms-dock-btn" data-sheet="messages">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h7A2.5 2.5 0 0 1 16 5.5v5A2.5 2.5 0 0 1 13.5 13H9l-3.5 3v-3H6.5A2.5 2.5 0 0 1 4 10.5v-5Z"/></svg>
+          <span>${zh ? '消息' : 'Msgs'}</span>
+        </button>
+        <button type="button" class="ms-dock-btn" data-sheet="theme">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.5"/><circle cx="7.6" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.2" cy="8.2" r="1" fill="currentColor" stroke="none"/><circle cx="8.6" cy="12.4" r="1" fill="currentColor" stroke="none"/></svg>
+          <span>${zh ? '主题' : 'Theme'}</span>
+        </button>
+        <button type="button" class="ms-dock-btn" data-sheet="imprint">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5c-1.8 0-3 1.2-3 2.8 0 1.4.8 2.4.8 3.4 0 .8-.5 1.3-1.4 1.3H5a1.5 1.5 0 0 0-1.5 1.5v1.5h13v-1.5A1.5 1.5 0 0 0 15 11h-1.4c-.9 0-1.4-.5-1.4-1.3 0-1 .8-2 .8-3.4 0-1.6-1.2-2.8-3-2.8Z"/><path d="M4.5 16.5h11"/></svg>
+          <span>${zh ? '印记' : 'Stamp'}</span>
+        </button>
+        <button type="button" class="ms-dock-btn" data-sheet="more">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.3" fill="currentColor" stroke="none"/></svg>
+          <span>${zh ? '更多' : 'More'}</span>
+        </button>
+      </div>
+      <button type="button" class="ms-export-btn" id="msExportBtn">${zh ? '生成长图' : 'Export'}</button>
+    </nav>
+  </div>
+
+  <div class="ms-sheet-mask" id="msSheetMask" data-kettu-no-export="1"></div>
+  <section class="ms-sheet" id="msSheet" data-kettu-no-export="1" aria-live="polite">
+    <div class="ms-sheet-handle"></div>
+    <div class="ms-sheet-head">
+      <span class="ms-sheet-title" id="msSheetTitle"></span>
+      <button type="button" class="ms-sheet-close" id="msSheetCloseBtn" aria-label="${zh ? '关闭' : 'Close'}">×</button>
+    </div>
+    <div class="ms-sheet-body" id="msSheetBody"></div>
+  </section>
+
+  <div class="ms-modal" id="msPngModal" data-kettu-no-export="1">
+    <div class="ms-modal-card">
+      <div class="ms-modal-head">
+        <span>${zh ? '高清长图已就绪' : 'Retina PNG Ready'}</span>
+        <span id="msPngMeta" style="font-size:11.5px;font-weight:500;opacity:0.7"></span>
+      </div>
+      <div class="ms-modal-tip">${zh ? '<strong>长按下方图片</strong>即可直接存入「照片」/ 转发微信 QQ，或点下方系统分享。' : '<strong>Long-press the image</strong> to Save to Photos or share, or tap Share below.'}</div>
+      <div class="ms-modal-body"><img id="msPngImg" alt="Kettu Share PNG" /></div>
+      <div class="ms-modal-foot">
+        <button type="button" class="ms-pill-btn" id="msPngCloseBtn">${zh ? '关闭' : 'Close'}</button>
+        <a id="msPngDlLink" class="ms-pill-btn" download="kettu-share.png" style="text-decoration:none">${zh ? '下载 PNG' : 'Download'}</a>
+        <button type="button" class="ms-pill-btn is-accent" id="msPngShareBtn">${zh ? '系统分享 / 存相册' : 'Share / Save'}</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ms-modal" id="msMdModal" data-kettu-no-export="1">
+    <div class="ms-modal-card">
+      <div class="ms-modal-head">
+        <span>Markdown</span>
+        <button type="button" class="ms-pill-btn" id="msMdCloseBtn">${zh ? '关闭' : 'Close'}</button>
+      </div>
+      <div class="ms-modal-body">
+        <textarea class="ms-md-textarea" id="msMdTextarea" readonly></textarea>
+      </div>
+      <div class="ms-modal-foot">
+        <button type="button" class="ms-pill-btn is-accent" id="msMdCopyBtn">${zh ? '全选并复制' : 'Select & Copy'}</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ms-toast" id="msToast" data-kettu-no-export="1"></div>
+
+  <script>${safeCardCoreRuntime}</script>
+  <script>${buildMobileStudioClientScript(safeJson)}</script>
+</body>
+</html>`
+}
+
 // ============================================================================
 // Kettu Share — Plugin Sandbox Script (QuickJS)
 // Zero external dependencies, zero network access, zero eval/Buffer/Node APIs.
@@ -2858,8 +4636,7 @@ function buildStandaloneArtifactHtml(payload) {
 const STORAGE_PREFS_KEY = 'prefs:v1'
 const STORAGE_TELEMETRY_KEY = 'telemetry:v1'
 const STORAGE_TRIGGER_KEY = 'lastTrigger:v1'
-const STORAGE_MOBILE_STATE_KEY = 'mobileState:v1'
-const STORAGE_MOBILE_RESULT_KEY = 'mobileLastResult:v1'
+const STORAGE_MOBILE_ARTIFACTS_KEY = 'mobileStudioArtifacts:v1'
 const STORAGE_RECENT_SHARES_KEY = 'recentShares:v1'
 const STORAGE_LAST_DRAFT_KEY = 'lastDraft:v1'
 
@@ -2870,6 +4647,7 @@ const CHUNK_TTL_MS = 60 * 1000
 const MAX_AVATAR_DATA_URL_LEN = 90000
 const MAX_BOT_AVATARS = 16
 const MAX_RECENT_SHARES = 6
+const MAX_MOBILE_STUDIO_ARTIFACTS = 40
 
 /** @type {Map<string, { chunks: (string | undefined)[], total: number, received: number, bytes: number, fileName: string, projectKey: string | null, sessionId: string | null, createdAt: number }>} */
 const pendingExports = new Map()
@@ -4639,28 +6417,138 @@ function extractArtifactId(res) {
   return null
 }
 
-async function createShareArtifact(title, html, note, projectKey, autoOpen) {
-  let targetProject = projectKey || null
-  if (!targetProject) {
-    try {
-      const { projects } = await kettu.call('workspace.projects')
-      if (Array.isArray(projects) && projects.length > 0) {
-        targetProject = projects[0].projectKey || null
-      }
-    } catch (_) {
-      targetProject = null
+function getContextProjectKey(context) {
+  if (!context || typeof context !== 'object') return null
+  if (context.project && typeof context.project.projectKey === 'string' && context.project.projectKey) {
+    return context.project.projectKey
+  }
+  if (context.session && typeof context.session.projectKey === 'string' && context.session.projectKey) {
+    return context.session.projectKey
+  }
+  return null
+}
+
+function findRegisteredProject(projects, candidate) {
+  if (!candidate || typeof candidate !== 'string' || !Array.isArray(projects)) return null
+  const want = candidate.trim()
+  if (!want) return null
+  return (
+    projects.find(
+      (p) =>
+        p &&
+        (p.projectKey === want ||
+          (typeof p.projectPath === 'string' && p.projectPath === want) ||
+          (typeof p.path === 'string' && p.path === want)),
+    ) || null
+  )
+}
+
+function getProjectDisplayName(proj) {
+  if (!proj || typeof proj !== 'object') return null
+  return proj.projectName || proj.name || proj.projectKey || null
+}
+
+async function resolveValidArtifactProject(preferredProjectKey, contextProjectKey) {
+  let rawProjects = []
+  try {
+    const res = await kettu.call('workspace.projects')
+    if (res && Array.isArray(res.projects)) {
+      rawProjects = res.projects
+    }
+  } catch (_) {
+    rawProjects = []
+  }
+
+  const allWithKey = rawProjects.filter((p) => p && typeof p.projectKey === 'string' && p.projectKey)
+  const activePool = allWithKey.filter((p) => !p.missing)
+  const pool = activePool.length > 0 ? activePool : allWithKey
+
+  if (pool.length > 0) {
+    const matched =
+      findRegisteredProject(pool, preferredProjectKey) ||
+      findRegisteredProject(pool, contextProjectKey) ||
+      pool[0]
+    const fallback = pool[0]
+    return {
+      projectKey: matched.projectKey,
+      projectName: getProjectDisplayName(matched),
+      fallbackProjectKey: fallback.projectKey,
+      fallbackProjectName: getProjectDisplayName(fallback),
+      projects: pool,
     }
   }
-  const res = await kettu.call(
-    'tools.call',
-    'create_artifact',
-    {
-      title: String(title || 'Kettu Share').slice(0, 120),
-      html,
-      note: note || 'Generated by Kettu Share',
-    },
-    targetProject ? { project: targetProject } : {},
-  )
+
+  // No registered projects returned (e.g. minimal mock): never forward unregistered Bot "workspace" key
+  const safePref =
+    typeof preferredProjectKey === 'string' && preferredProjectKey && preferredProjectKey !== 'workspace'
+      ? preferredProjectKey
+      : null
+  const safeCtx =
+    typeof contextProjectKey === 'string' && contextProjectKey && contextProjectKey !== 'workspace'
+      ? contextProjectKey
+      : null
+  const chosenKey = safePref || safeCtx || null
+  return {
+    projectKey: chosenKey,
+    projectName: chosenKey,
+    fallbackProjectKey: null,
+    fallbackProjectName: null,
+    projects: [],
+  }
+}
+
+async function createShareArtifact(title, html, note, projectKey, autoOpen, contextProjectKey) {
+  const resolved = await resolveValidArtifactProject(projectKey, contextProjectKey)
+  let targetProject = resolved.projectKey
+  let targetProjectName = resolved.projectName
+
+  const callCreate = async (projKey) => {
+    try {
+      const res = await kettu.call(
+        'tools.call',
+        'create_artifact',
+        {
+          title: String(title || 'Kettu Share').slice(0, 120),
+          html,
+          note: note || 'Generated by Kettu Share',
+        },
+        projKey ? { project: projKey } : {},
+      )
+      return { res, thrown: null }
+    } catch (err) {
+      return { res: null, thrown: err }
+    }
+  }
+
+  let attempt = await callCreate(targetProject)
+  const firstErrText = attempt.thrown
+    ? String(attempt.thrown.message || attempt.thrown)
+    : attempt.res && attempt.res.failed
+      ? String(attempt.res.text || 'create_artifact failed')
+      : ''
+
+  // Safety retry once with another registered project if Kettu reports "No project here"
+  if (firstErrText && /No project here/i.test(firstErrText)) {
+    const altProj =
+      (resolved.fallbackProjectKey && resolved.fallbackProjectKey !== targetProject
+        ? { projectKey: resolved.fallbackProjectKey, projectName: resolved.fallbackProjectName }
+        : null) ||
+      resolved.projects.find((p) => p.projectKey && p.projectKey !== targetProject) ||
+      null
+    if (altProj) {
+      targetProject = altProj.projectKey
+      targetProjectName = getProjectDisplayName(altProj)
+      attempt = await callCreate(targetProject)
+    }
+  }
+
+  if (attempt.thrown) {
+    return {
+      ok: false,
+      error: attempt.thrown && attempt.thrown.message ? attempt.thrown.message : 'create_artifact failed',
+    }
+  }
+  const res = attempt.res
   if (res && res.failed) {
     return { ok: false, error: res.text || 'create_artifact failed' }
   }
@@ -4672,86 +6560,186 @@ async function createShareArtifact(title, html, note, projectKey, autoOpen) {
       // Ignore if outside click window
     }
   }
-  return { ok: true, artifactId, text: (res && res.text) || '' }
-}
-
-// ============================================================================
-// Mobile / iOS Native Form (`share-mobile`) & Result Detail (`share-mobile-result`)
-// ============================================================================
-
-async function loadMobileState() {
-  const saved = await kettu.call('storage.get', STORAGE_MOBILE_STATE_KEY).catch(() => null)
-  return saved && typeof saved === 'object' ? saved : {}
-}
-
-async function loadMobileLastResult() {
-  const saved = await kettu.call('storage.get', STORAGE_MOBILE_RESULT_KEY).catch(() => null)
-  return saved && typeof saved === 'object' ? saved : null
-}
-
-function selectMobileMessages(bundle, rangeValue, pickedIds) {
-  const msgs = bundle.messages || []
-  if (msgs.length === 0) return []
-  if (Array.isArray(pickedIds) && pickedIds.length > 0 && rangeValue === 'custom') {
-    const set = new Set(pickedIds)
-    const filtered = msgs.filter((m) => set.has(m.id))
-    if (filtered.length > 0) return filtered
+  return {
+    ok: true,
+    artifactId,
+    text: (res && res.text) || '',
+    projectKey: targetProject || null,
+    projectName: targetProjectName || null,
   }
-  if (rangeValue === 'snippet' && bundle.selectionSnippet) {
-    const base = msgs.find((m) => m.id === bundle.triggeredId) || msgs[msgs.length - 1] || {}
-    return [
-      {
-        id: 'snippet',
-        turn: base.turn || 1,
-        role: base.role || 'assistant',
-        agent: base.agent || '',
-        model: base.model || '',
-        effort: base.effort || '',
-        telemetry: base.telemetry || null,
-        markdown: bundle.selectionSnippet,
-      },
+}
+
+function extractArtifactVersion(res) {
+  if (!res) return null
+  if (res.data && typeof res.data === 'object') {
+    const candidates = [
+      res.data.headVersion,
+      res.data.head_version,
+      res.data.version,
+      res.data.artifact && res.data.artifact.headVersion,
+      res.data.artifact && res.data.artifact.head_version,
+      res.data.artifact && res.data.artifact.version,
     ]
-  }
-  if (rangeValue === 'trigger' && bundle.triggeredId) {
-    const one = msgs.find((m) => m.id === bundle.triggeredId)
-    if (one) return [one]
-  }
-  if (rangeValue === 'latest') {
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i].role === 'assistant') return [msgs[i]]
-    }
-    return [msgs[msgs.length - 1]]
-  }
-  if (rangeValue === 'pair') {
-    const anchor =
-      (bundle.triggeredId && msgs.find((m) => m.id === bundle.triggeredId)) || msgs[msgs.length - 1]
-    if (anchor) {
-      const sameTurn = msgs.filter((m) => m.turn === anchor.turn)
-      if (sameTurn.length > 0) return sameTurn
+    for (const c of candidates) {
+      const n = Number(c)
+      if (Number.isInteger(n) && n >= 1) return n
     }
   }
-  if (rangeValue === 'wf-outputs') {
-    const outs = msgs.filter((m) => m.isStepOutput)
-    if (outs.length > 0) return outs
-    return selectMobileMessages(bundle, 'latest', [])
+  if (typeof res.text === 'string') {
+    const jsonMatch = res.text.match(/"(?:headVersion|head_version|version)"\s*:\s*(\d+)/i)
+    if (jsonMatch) {
+      const n = Number(jsonMatch[1])
+      if (Number.isInteger(n) && n >= 1) return n
+    }
+    const textMatch = res.text.match(/\b(?:head[_\s-]*version|version|v)\s*[:=#]?\s*(\d+)\b/i)
+    if (textMatch) {
+      const n = Number(textMatch[1])
+      if (Number.isInteger(n) && n >= 1) return n
+    }
   }
-  if (rangeValue === 'recent3') {
-    const turnOrder = []
-    for (let i = 0; i < msgs.length; i++) {
-      const tn = msgs[i].turn
-      if (turnOrder.length === 0 || turnOrder[turnOrder.length - 1] !== tn) {
-        turnOrder.push(tn)
+  return null
+}
+
+async function loadMobileStudioArtifacts() {
+  const raw = await kettu.call('storage.get', STORAGE_MOBILE_ARTIFACTS_KEY).catch(() => null)
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  return Object.assign({}, raw)
+}
+
+async function saveMobileStudioArtifactEntry(targetKey, entry) {
+  if (!targetKey || !entry || !entry.artifactId) return
+  const map = await loadMobileStudioArtifacts()
+  delete map[targetKey]
+  map[targetKey] = {
+    artifactId: String(entry.artifactId),
+    projectKey: entry.projectKey ? String(entry.projectKey) : null,
+    projectName: entry.projectName ? String(entry.projectName) : null,
+    title: String(entry.title || 'Kettu Share').slice(0, 120),
+    updatedAt: Number(entry.updatedAt) || Date.now(),
+  }
+  const entries = Object.entries(map).sort((a, b) => ((b[1] && b[1].updatedAt) || 0) - ((a[1] && a[1].updatedAt) || 0))
+  const pruned = {}
+  for (const [k, v] of entries.slice(0, MAX_MOBILE_STUDIO_ARTIFACTS)) {
+    pruned[k] = v
+  }
+  await kettu.call('storage.set', STORAGE_MOBILE_ARTIFACTS_KEY, pruned).catch(() => {})
+}
+
+async function upsertMobileStudioArtifact(opts) {
+  const { targetKey, title, html, note, preferredProjectKey, contextProjectKey, forceCreate } = opts
+  const resolved = await resolveValidArtifactProject(preferredProjectKey, contextProjectKey)
+  const map = await loadMobileStudioArtifacts()
+  const existing = !forceCreate && targetKey ? map[targetKey] : null
+
+  if (existing && existing.artifactId) {
+    const useProj = existing.projectKey || resolved.projectKey
+    const useProjName = existing.projectName || resolved.projectName
+    const toolOpts = useProj ? { project: useProj } : {}
+    try {
+      const readRes = await kettu.call(
+        'tools.call',
+        'read_artifact',
+        { id: existing.artifactId, limit: 200 },
+        toolOpts,
+      )
+      const baseVersion = readRes && !readRes.failed ? extractArtifactVersion(readRes) : null
+      if (Number.isInteger(baseVersion) && baseVersion >= 1) {
+        const updRes = await kettu.call(
+          'tools.call',
+          'update_artifact',
+          {
+            id: existing.artifactId,
+            base_version: baseVersion,
+            html,
+            note: note || 'Refreshed by Kettu Share Mobile Studio',
+          },
+          toolOpts,
+        )
+        if (updRes && !updRes.failed) {
+          const nextVersion = extractArtifactVersion(updRes) || baseVersion + 1
+          await saveMobileStudioArtifactEntry(targetKey, {
+            artifactId: existing.artifactId,
+            projectKey: useProj,
+            projectName: useProjName,
+            title,
+            updatedAt: Date.now(),
+          })
+          try {
+            await kettu.call('ui.openArtifact', existing.artifactId)
+          } catch (_) {}
+          return {
+            ok: true,
+            updated: true,
+            version: nextVersion,
+            artifactId: existing.artifactId,
+            projectKey: useProj || null,
+            projectName: useProjName || null,
+          }
+        }
       }
+    } catch (_) {
+      // Artifact was deleted or unreadable: fall through and recreate cleanly
     }
-    const keptTurns = new Set(turnOrder.slice(-3))
-    return msgs.filter((m) => keptTurns.has(m.turn))
   }
-  if (rangeValue === 'all') {
-    return msgs
+
+  const created = await createShareArtifact(
+    title,
+    html,
+    note || 'Created by Kettu Share Mobile Studio',
+    preferredProjectKey,
+    false,
+    contextProjectKey,
+  )
+  if (!created.ok) return { ok: false, error: created.error }
+
+  if (targetKey && created.artifactId) {
+    await saveMobileStudioArtifactEntry(targetKey, {
+      artifactId: created.artifactId,
+      projectKey: created.projectKey,
+      projectName: created.projectName,
+      title,
+      updatedAt: Date.now(),
+    })
   }
-  const defSet = new Set(bundle.defaultSelectedIds || [])
-  const defMsgs = msgs.filter((m) => defSet.has(m.id))
-  return defMsgs.length > 0 ? defMsgs : msgs.slice(-2)
+  if (created.artifactId) {
+    try {
+      await kettu.call('ui.openArtifact', created.artifactId)
+    } catch (_) {}
+  }
+  return {
+    ok: true,
+    updated: false,
+    version: 1,
+    artifactId: created.artifactId || null,
+    projectKey: created.projectKey || null,
+    projectName: created.projectName || null,
+  }
+}
+
+// ============================================================================
+// Mobile / iOS 1-Screen Session List (`share-mobile`) + In-Place Mobile Studio
+// ============================================================================
+
+function parseMobileTarget(rawTarget) {
+  const str = String(rawTarget || '').trim()
+  if (str.startsWith('t:')) return { sessionId: null, taskId: str.slice(2), target: str }
+  if (str.startsWith('s:')) return { sessionId: str.slice(2), taskId: null, target: str }
+  return { sessionId: null, taskId: null, target: '' }
+}
+
+function formatRelativeShort(ts, locale) {
+  const num = Number(ts)
+  if (!Number.isFinite(num) || num <= 0) return ''
+  const diffSec = Math.max(0, Math.floor((Date.now() - num) / 1000))
+  if (diffSec < 60) return t(locale, '刚刚', 'now')
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin}m`
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 24) return `${diffHr}h`
+  const diffDay = Math.floor(diffHr / 24)
+  if (diffDay < 30) return `${diffDay}d`
+  const d = new Date(num)
+  return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
 async function resolveTriggerForView(params, context) {
@@ -4777,600 +6765,158 @@ async function resolveTriggerForView(params, context) {
   return { sessionId, taskId: paramTaskId, triggerText, triggerCut, hasExplicitContext }
 }
 
-function getMobileStampLabel(stampStyle, locale) {
-  const map = {
-    deboss: t(locale, '盲压钢印', 'Blind Deboss'),
-    engraved: t(locale, '精细蚀刻', 'Fine Engraved'),
-    seal: t(locale, '居中压印', 'Centered Crest'),
-    wax: t(locale, '信封火漆蜡封', 'Envelope Wax Seal'),
-    none: t(locale, '隐藏印记', 'No Imprint'),
-  }
-  return map[stampStyle] || map.deboss
-}
-
-function getMobileThemeLabel(themeId, locale) {
-  const found = THEMES.find((th) => th.id === themeId)
-  if (!found) return themeId
-  return isZh(locale) ? found.name : found.enName
-}
-
-function buildMobileTargetLabel(item, locale) {
-  if (item.kind === 'task') {
-    const prefix = t(locale, '[工作流] ', '[Workflow] ')
-    return `${prefix}${String(item.title || item.workflow || 'Workflow').slice(0, 44)}`
-  }
-  const prefix =
-    item.scenario === 'bot'
-      ? item.botName
-        ? `[Bot @${String(item.botName).slice(0, 14)}] `
-        : '[Bot] '
-      : item.scenario === 'project'
-        ? t(locale, '[项目] ', '[Project] ')
-        : t(locale, '[会话] ', '[Session] ')
-  return `${prefix}${String(item.title || 'Untitled').slice(0, 40)}`
-}
-
-async function buildMobileFallbackView(request) {
+async function buildMobileHubListView(request) {
   const locale = request.locale || 'zh-CN'
-  const [{ prefs }, mobileState, selectors, resolved] = await Promise.all([
-    loadPrefs(),
-    loadMobileState(),
-    listRecentSelectors(),
-    resolveTriggerForView(request.params, request.context),
-  ])
+  const [selectors, studioMap] = await Promise.all([listRecentSelectors(), loadMobileStudioArtifacts()])
+  const recentSessions = Array.isArray(selectors.recentSessions) ? selectors.recentSessions.slice(0, 25) : []
+  const recentTasks = Array.isArray(selectors.recentTasks) ? selectors.recentTasks.slice(0, 10) : []
 
-  const recentSessions = Array.isArray(selectors.recentSessions) ? selectors.recentSessions : []
-  const recentTasks = Array.isArray(selectors.recentTasks) ? selectors.recentTasks : []
+  const combined = [
+    ...recentSessions.map((s) => ({ kind: 'session', updatedAt: s.updatedAt || 0, item: s })),
+    ...recentTasks.map((tk) => ({ kind: 'task', updatedAt: tk.updatedAt || 0, item: tk })),
+  ].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
 
-  // Build up to 50 options: latest 25 sessions + latest 10 workflows (strictly <= 50)
-  const targetOptions = [
-    ...recentSessions.slice(0, 25).map((s) => ({
-      value: `s:${s.id}`,
-      label: buildMobileTargetLabel(Object.assign({ kind: 'session' }, s), locale),
-    })),
-    ...recentTasks.slice(0, 10).map((tk) => ({
-      value: `t:${tk.id}`,
-      label: buildMobileTargetLabel(Object.assign({ kind: 'task' }, tk), locale),
-    })),
-  ]
-
-  // Determine preferred default target: explicit param/context > last remembered > latest available
-  let defaultTarget = ''
-  if (resolved.taskId) {
-    defaultTarget = `t:${resolved.taskId}`
-  } else if (resolved.sessionId) {
-    defaultTarget = `s:${resolved.sessionId}`
-  } else if (mobileState.target && targetOptions.some((o) => o.value === mobileState.target)) {
-    defaultTarget = mobileState.target
-  } else if (targetOptions.length > 0) {
-    defaultTarget = targetOptions[0].value
-  }
-
-  // If the explicitly focused session/task is outside the latest 25/10 slice, prepend it so selection is valid
-  if (defaultTarget && !targetOptions.some((o) => o.value === defaultTarget)) {
-    let fallbackLabel = t(locale, '当前会话', 'Current Session')
-    if (defaultTarget.startsWith('s:')) {
-      try {
-        const curSess = await kettu.call('sessions.get', defaultTarget.slice(2))
-        if (curSess && curSess.title) {
-          fallbackLabel = `${curSess.origin === 'bot_main' || curSess.origin === 'bot_work' ? '[Bot] ' : t(locale, '[当前] ', '[Current] ')}${String(curSess.title).slice(0, 40)}`
-        }
-      } catch (_) {}
-    } else if (defaultTarget.startsWith('t:')) {
-      fallbackLabel = `${t(locale, '[工作流] ', '[Workflow] ')}${defaultTarget.slice(2, 24)}`
+  const rows = combined.map((entry) => {
+    if (entry.kind === 'task') {
+      const tk = entry.item
+      const target = `t:${tk.id}`
+      const hasStudio = Boolean(studioMap[target] && studioMap[target].artifactId)
+      const badges = [{ text: t(locale, '工作流', 'Workflow'), tone: 'info' }]
+      if (hasStudio) badges.push({ text: t(locale, '已建工作台', 'Studio Ready'), tone: 'success' })
+      return {
+        id: target,
+        title: String(tk.title || tk.workflow || 'Workflow').slice(0, 120),
+        subtitle: t(locale, `工作流 · ${tk.stepCount || 0} 步`, `Workflow · ${tk.stepCount || 0} steps`),
+        icon: 'play',
+        badges,
+        end: formatRelativeShort(tk.updatedAt, locale),
+        actions: [
+          {
+            id: 'sync-mobile-studio',
+            label: t(locale, '打开手机工作台', 'Open Mobile Studio'),
+            icon: 'sparkles',
+          },
+          {
+            id: 'recreate-mobile-studio',
+            label: t(locale, '新建独立副本', 'Create New Copy'),
+            icon: 'plus',
+          },
+        ],
+      }
     }
-    targetOptions.unshift({ value: defaultTarget, label: fallbackLabel })
-  }
 
-  const hasTargets = targetOptions.length > 0
-  if (!hasTargets) {
-    targetOptions.push({
-      value: '__none__',
-      label: t(locale, '暂无可分享会话（请先发起一段对话）', 'No sessions yet — start a chat first'),
-    })
-    defaultTarget = '__none__'
-  }
-
-  const isDefaultWorkflow = defaultTarget.startsWith('t:')
-  const hasTriggerText = Boolean(resolved.triggerText && String(resolved.triggerText).trim())
-  const rangeOptions = [
-    ...(hasTriggerText
-      ? [
-          { value: 'snippet', label: t(locale, '当前触发片段 / 选中消息', 'Triggered message or excerpt') },
-        ]
-      : []),
-    { value: 'pair', label: t(locale, '最新一轮完整问答（推荐）', 'Latest Q&A turn (Recommended)') },
-    { value: 'latest', label: t(locale, '仅最新一条回复', 'Latest assistant reply only') },
-    { value: 'recent3', label: t(locale, '最近 3 轮对话', 'Latest 3 turns') },
-    { value: 'wf-outputs', label: t(locale, '工作流各阶段结论（战报）', 'Workflow stage conclusions (Report)') },
-    { value: 'all', label: t(locale, '全部消息', 'All messages') },
-  ]
-  const defaultRange = hasTriggerText ? 'snippet' : isDefaultWorkflow ? 'wf-outputs' : 'pair'
-
-  const concreteThemes = THEMES.filter((th) => th.id !== 'follow')
-  const preferredTheme =
-    mobileState.theme && concreteThemes.some((th) => th.id === mobileState.theme)
-      ? mobileState.theme
-      : prefs.theme && concreteThemes.some((th) => th.id === prefs.theme)
-        ? prefs.theme
-        : 'wisteria-light'
-
-  const titleBarOptions = [
-    { value: 'auto', label: t(locale, '自动匹配场景', 'Auto match scenario') },
-    { value: 'macos', label: t(locale, 'macOS 窗口', 'macOS window') },
-    { value: 'qq', label: t(locale, 'QQ 聊天顶栏', 'Chat header') },
-    { value: 'editorial', label: t(locale, '杂志极简', 'Editorial header') },
-    { value: 'none', label: t(locale, '无顶栏', 'No header') },
-  ]
-  const preferredTitleBar =
-    mobileState.titleBar && titleBarOptions.some((o) => o.value === mobileState.titleBar)
-      ? mobileState.titleBar
-      : prefs.titleBar && titleBarOptions.some((o) => o.value === prefs.titleBar)
-        ? prefs.titleBar
-        : 'auto'
-
-  const stampOptions = [
-    { value: 'deboss', label: t(locale, '盲压钢印（默认）', 'Blind Deboss (Default)') },
-    { value: 'engraved', label: t(locale, '精细蚀刻', 'Fine Engraved') },
-    { value: 'seal', label: t(locale, '居中压印', 'Centered Crest') },
-    { value: 'wax', label: t(locale, '信封火漆蜡封', 'Envelope Wax Seal') },
-    { value: 'none', label: t(locale, '隐藏印记', 'Hide Imprint') },
-  ]
-  const preferredStamp =
-    mobileState.stampStyle && stampOptions.some((o) => o.value === mobileState.stampStyle)
-      ? mobileState.stampStyle
-      : prefs.showImprint === false
-        ? 'none'
-        : prefs.stampStyle && stampOptions.some((o) => o.value === prefs.stampStyle)
-          ? prefs.stampStyle
-          : 'deboss'
-
-  const exportModeOptions = [
-    {
-      value: 'mobile-png-artifact',
-      label: t(locale, '手机高清长图 Artifact（打开一键存相册）', 'Mobile PNG Artifact (Auto-render to Save to Photos)'),
-    },
-    {
-      value: 'artifact',
-      label: t(locale, '交互式阅读卡片 Artifact（640px 宽）', 'Interactive HTML Card Artifact (640px)'),
-    },
-    {
-      value: 'html',
-      label: t(locale, '保存独立 HTML 文件到导出目录', 'Save Standalone HTML to Export Folder'),
-    },
-    {
-      value: 'markdown',
-      label: t(locale, '生成整理好的 Markdown（可直接复制）', 'Generate Clean Markdown (Copyable)'),
-    },
-  ]
-  const preferredExportMode =
-    mobileState.exportMode && exportModeOptions.some((o) => o.value === mobileState.exportMode)
-      ? mobileState.exportMode
-      : 'mobile-png-artifact'
-
-  const totalCount = recentSessions.length + recentTasks.length
-  const scope = [
-    'Kettu Share',
-    hasTargets
-      ? t(locale, `${totalCount} 个会话 / 工作流可选`, `${totalCount} sessions & workflows`)
-      : t(locale, '等待新会话', 'No sessions yet'),
-  ]
-
-  // Strictly FormViewData using ONLY choice / switch / text (100% iOS SwiftUI native Form compatible)
-  return {
-    scope,
-    fields: [
+    const s = entry.item
+    const target = `s:${s.id}`
+    const isBot = s.scenario === 'bot'
+    const isProject = s.scenario === 'project'
+    const hasStudio = Boolean(studioMap[target] && studioMap[target].artifactId)
+    let subtitle = ''
+    if (isBot) {
+      subtitle = `@${s.botName || 'Kettu'} · Bot`
+    } else if (isProject) {
+      subtitle = `${s.projectName || t(locale, '项目', 'Project')}${s.branch ? ` · ${s.branch}` : ''}`
+    } else {
+      subtitle = s.agent ? getAgentBadgeMeta(s.agent).label : t(locale, '会话', 'Chat')
+    }
+    const badges = [
       {
-        key: 'target',
-        type: 'choice',
-        label: t(locale, '目标会话 / 工作流', 'Session or Workflow'),
-        description: t(
-          locale,
-          '可直接选择任意 Bot 对话、项目会话或工作流，提交后一步生成。',
-          'Pick any Bot chat, project session, or workflow to export in one step.',
-        ),
-        options: targetOptions.slice(0, 50),
-        value: defaultTarget,
+        text: isBot ? 'Bot' : t(locale, '项目', 'Project'),
+        tone: isBot ? 'info' : 'neutral',
       },
-      {
-        key: 'range',
-        type: 'choice',
-        label: t(locale, '分享范围', 'Message Scope'),
-        options: rangeOptions,
-        value: defaultRange,
-      },
-      {
-        key: 'theme',
-        type: 'choice',
-        label: t(locale, '卡片主题', 'Card Theme'),
-        options: concreteThemes.map((th) => ({ value: th.id, label: isZh(locale) ? th.name : th.enName })),
-        value: preferredTheme,
-      },
-      {
-        key: 'titleBar',
-        type: 'choice',
-        label: t(locale, '窗口外观', 'Header Style'),
-        options: titleBarOptions,
-        value: preferredTitleBar,
-      },
-      {
-        key: 'stampStyle',
-        type: 'choice',
-        label: t(locale, '底部印记', 'Bottom Imprint'),
-        options: stampOptions,
-        value: preferredStamp,
-      },
-      {
-        key: 'exportMode',
-        type: 'choice',
-        label: t(locale, '输出方式', 'Export Mode'),
-        description: t(
-          locale,
-          '手机端推荐「手机高清长图 Artifact」：生成后在「产物」页打开即可一键存相册。',
-          'Recommended on mobile: Mobile PNG Artifact renders a 440px Retina PNG ready to save to Photos.',
-        ),
-        options: exportModeOptions,
-        value: preferredExportMode,
-      },
-      {
-        key: 'showMeta',
-        type: 'switch',
-        label: t(locale, '显示模型、耗时与费用参数', 'Show model, duration & cost EXIF'),
-        value: prefs.showMeta !== false,
-      },
-      {
-        key: 'showTools',
-        type: 'switch',
-        label: t(locale, '附带工具调用摘要', 'Include tool call summary'),
-        value: prefs.showTools === true,
-      },
-      {
-        key: 'customTitle',
-        type: 'text',
-        label: t(locale, '自定义卡片标题（可选）', 'Custom Card Title (Optional)'),
-        placeholder: t(locale, '留空则自动使用原会话标题', 'Leave blank to use original session title'),
-        value: '',
-        maxLength: 80,
-        required: false,
-      },
-    ],
-    submit: {
-      id: 'mobile-generate',
-      label: t(locale, '生成分享卡片', 'Generate Share Card'),
-      icon: 'sparkles',
-      primary: true,
-    },
-  }
-}
-
-async function buildMobileResultView(request) {
-  const locale = request.locale || 'zh-CN'
-  const last = await loadMobileLastResult()
-  if (!last) {
+    ]
+    if (hasStudio) badges.push({ text: t(locale, '已建工作台', 'Studio Ready'), tone: 'success' })
     return {
-      scope: ['Kettu Share'],
-      title: t(locale, '尚未生成分享卡片', 'No Share Card Yet'),
-      subtitle: t(locale, '请返回表单选择会话并点击「生成分享卡片」。', 'Return to the form, pick a session, and tap Generate Share Card.'),
-      icon: 'sparkles',
-      body: t(
-        locale,
-        '还没有最近生成的记录。点击下方按钮返回配置表单即可一步生成。',
-        'No generated card is stored yet. Tap the button below to create one.',
-      ),
+      id: target,
+      title: String(s.title || 'Untitled').slice(0, 120),
+      subtitle: subtitle.slice(0, 160),
+      icon: isBot ? 'sparkles' : isProject ? 'branch' : 'comment',
+      badges,
+      end: formatRelativeShort(s.updatedAt, locale),
       actions: [
         {
-          id: 'mobile-back-form',
-          label: t(locale, '返回生成分享卡片', 'Back to Share Form'),
+          id: 'sync-mobile-studio',
+          label: t(locale, '打开手机工作台', 'Open Mobile Studio'),
           icon: 'sparkles',
-          primary: true,
-          open: { view: 'share-mobile' },
+        },
+        {
+          id: 'recreate-mobile-studio',
+          label: t(locale, '新建独立副本', 'Create New Copy'),
+          icon: 'plus',
         },
       ],
     }
-  }
-
-  const mode = last.exportMode || 'mobile-png-artifact'
-  const isArtifact = mode === 'mobile-png-artifact' || mode === 'artifact'
-  const isMobilePng = mode === 'mobile-png-artifact'
-  const isMd = mode === 'markdown'
-
-  const modeBadge = isMobilePng
-    ? t(locale, '手机高清长图 Artifact', 'Mobile PNG Artifact')
-    : mode === 'artifact'
-      ? t(locale, '交互式 Artifact', 'Interactive Artifact')
-      : mode === 'html'
-        ? t(locale, '独立 HTML', 'Standalone HTML')
-        : 'Markdown'
-
-  const badges = [
-    { text: modeBadge, tone: 'success' },
-    { text: `${last.width || 440} px`, tone: 'info' },
-    { text: t(locale, `${last.messageCount || 0} 条消息`, `${last.messageCount || 0} msgs`), tone: 'neutral' },
-    { text: getMobileStampLabel(last.stampStyle, locale), tone: 'neutral' },
-  ]
-
-  const fields = [
-    { label: t(locale, '产物标题', 'Card Title'), value: String(last.artifactTitle || last.cardTitle || 'Kettu Share').slice(0, 200) },
-    { label: t(locale, '所属会话', 'Source'), value: String(last.sourceLabel || last.cardTitle || '-').slice(0, 200) },
-    ...(last.artifactId
-      ? [{ label: 'Artifact ID', value: String(last.artifactId), mono: true }]
-      : last.filePath
-        ? [{ label: t(locale, '导出路径', 'Saved Path'), value: String(last.filePath).slice(0, 480), mono: true }]
-        : []),
-    {
-      label: t(locale, '主题与印记', 'Theme & Imprint'),
-      value: `${getMobileThemeLabel(last.theme, locale)} · ${getMobileStampLabel(last.stampStyle, locale)}`,
-    },
-  ]
-
-  let body = ''
-  if (isArtifact) {
-    const artName = last.artifactTitle || last.cardTitle || 'Kettu Share'
-    body = isMobilePng
-      ? t(
-          locale,
-          [
-            '### 手机端两步存入相册',
-            '',
-            `1. 返回并打开底栏或侧栏中的 **「产物（Artifacts）」** 页面，找到刚生成的 **《${artName}》**。`,
-            '2. 打开后页面会自动离线合成 440px 高清 PNG 长图；点击底部 **「系统分享 / 存相册」**，或**长按图片 → 存储到“照片”**即可直接发微信 / QQ。',
-          ].join('\n'),
-          [
-            '### Save to Photos in 2 Steps',
-            '',
-            `1. Return and open the **Artifacts** tab to find **${artName}**.`,
-            '2. Opening it automatically renders a 440px Retina PNG offline — tap **Share / Save to Photos** or **long-press the image** to save directly to Photos.',
-          ].join('\n'),
-        )
-      : t(
-          locale,
-          [
-            '### 查看与导出交互式卡片',
-            '',
-            `1. 返回并打开 **「产物（Artifacts）」** 页面，找到 **《${artName}》**。`,
-            '2. 可直接在卡片内浏览、切换主题/印记，并随时点击顶部「生成高清 PNG 长图」保存图片。',
-          ].join('\n'),
-          [
-            '### View & Export Your Interactive Card',
-            '',
-            `1. Return and open **Artifacts** to find **${artName}**.`,
-            '2. Browse interactively, adjust theme or imprint, and tap **Export Retina PNG** anytime.',
-          ].join('\n'),
-        )
-  } else if (isMd) {
-    const clipHint = last.clipboardCopied
-      ? t(
-          locale,
-          '已整理完成（同时已尝试写入主机剪贴板）。你也可以直接长按下方正文选择并复制：\n\n---\n\n',
-          'Markdown is ready (and copied to host clipboard when supported). You can also long-press to copy below:\n\n---\n\n',
-        )
-      : t(
-          locale,
-          '已整理完成，请直接长按下方正文选择并复制：\n\n---\n\n',
-          'Markdown is ready — long-press below to select and copy:\n\n---\n\n',
-        )
-    const maxMdChars = 18000
-    const rawMd = String(last.markdownText || '')
-    const clippedMd =
-      rawMd.length > maxMdChars
-        ? `${rawMd.slice(0, maxMdChars)}\n\n${t(locale, '…（内容过长已截断展示）', '…(truncated for display)')}`
-        : rawMd
-    body = `${clipHint}${clippedMd}`
-  } else {
-    body = t(
-      locale,
-      `独立离线 HTML 已保存至导出目录：\`${last.filePath || ''}\`\n\n该文件零外链、包含内置高清出图引擎，可在任意浏览器中离线打开。`,
-      `Standalone offline HTML saved to: \`${last.filePath || ''}\`\n\nSelf-contained with zero external assets and a built-in PNG exporter.`,
-    )
-  }
+  })
 
   return {
-    scope: ['Kettu Share', modeBadge],
-    title: t(locale, '分享卡片已就绪', 'Share Card Ready'),
-    subtitle: String(last.cardTitle || 'Kettu Share').slice(0, 120),
-    icon: 'check',
-    badges,
-    fields,
-    body: body.slice(0, 19800),
-    actions: [
-      {
-        id: 'mobile-back-form',
-        label: t(locale, '继续制作新卡片', 'Create Another Card'),
-        icon: 'sparkles',
-        primary: true,
-        open: { view: 'share-mobile' },
-      },
-    ],
+    scope: ['Kettu Share', t(locale, '点选会话打开手机工作台', 'Tap a chat to open Mobile Studio')],
+    rows,
+    empty: {
+      title: t(locale, '暂无可分享会话', 'No Sessions Yet'),
+      description: t(locale, '先发起一段对话，再点选打开手机工作台。', 'Start a conversation first, then tap to open Mobile Studio.'),
+    },
   }
 }
 
 async function handleMobileAction(request) {
   const locale = request.locale || 'zh-CN'
-  if (request.action === 'mobile-back-form') {
-    return { open: { view: 'share-mobile' } }
+  if (request.action !== 'sync-mobile-studio' && request.action !== 'recreate-mobile-studio') {
+    return { error: t(locale, `未知操作：${request.action}`, `Unknown action: ${request.action}`) }
   }
 
-  const values = request.values || {}
-  const targetVal = String(values.target || '').trim()
-  let sessionId = null
-  let taskId = null
-  if (targetVal === '__none__') {
-    return { error: t(locale, '当前还没有可分享的会话，请先发起一段对话后再试。', 'No sessions available yet — start a conversation first.') }
-  }
-  if (targetVal.startsWith('t:')) taskId = targetVal.slice(2)
-  else if (targetVal.startsWith('s:')) sessionId = targetVal.slice(2)
-
-  // Map legacy action names gracefully if invoked directly, otherwise use values.exportMode
-  let exportMode = String(values.exportMode || '').trim()
-  if (!exportMode) {
-    if (request.action === 'mobile-read-artifact') exportMode = 'artifact'
-    else if (request.action === 'mobile-export-html') exportMode = 'html'
-    else if (request.action === 'mobile-copy-md') exportMode = 'markdown'
-    else exportMode = 'mobile-png-artifact'
-  }
-  if (!['mobile-png-artifact', 'artifact', 'html', 'markdown'].includes(exportMode)) {
-    return { error: t(locale, `不支持的输出方式：${exportMode}`, `Unsupported export mode: ${exportMode}`) }
+  const rawTarget = String(request.row || (request.params && request.params.target) || '').trim()
+  const parsed = parseMobileTarget(rawTarget)
+  if (!parsed.target) {
+    return { error: t(locale, '未指定目标会话，请重试。', 'No conversation selected.') }
   }
 
-  const { prefs } = await loadPrefs()
-  const resolved = await resolveTriggerForView(request.params, request.context)
-  const effectiveSessionId = sessionId || (!taskId ? resolved.sessionId : null)
-  const effectiveTaskId = taskId || (!sessionId ? resolved.taskId : null)
-
-  const bundle = await loadConversationBundle({
-    sessionId: effectiveSessionId,
-    taskId: effectiveTaskId,
-    triggerText: resolved.triggerText,
-    triggerCut: resolved.triggerCut,
-  })
+  const [{ prefs }, bundle] = await Promise.all([
+    loadPrefs(),
+    loadConversationBundle({ sessionId: parsed.sessionId, taskId: parsed.taskId }),
+  ])
   if (bundle.empty || !Array.isArray(bundle.messages) || bundle.messages.length === 0) {
-    return { error: t(locale, '所选会话暂无可导出的消息内容。', 'The selected session has no messages to export.') }
+    return { error: t(locale, '该会话暂无可分享的正文消息。', 'This session has no readable messages yet.') }
   }
 
   const hostMode = (await kettu.call('app.colorMode').catch(() => 'light')) || 'light'
-  const themeChoice = String(values.theme || (prefs.theme === 'follow' ? 'wisteria-light' : prefs.theme) || 'wisteria-light')
-  const titleBarChoice = String(values.titleBar || prefs.titleBar || 'auto')
-  const stampChoice = String(values.stampStyle || (prefs.showImprint === false ? 'none' : prefs.stampStyle) || 'deboss')
-  const showMeta = values.showMeta === undefined ? prefs.showMeta !== false : Boolean(values.showMeta)
-  const showTools = values.showTools === undefined ? prefs.showTools === true : Boolean(values.showTools)
-  const cardWidth = exportMode === 'mobile-png-artifact' ? 440 : 640
+  const cardTitle = String(bundle.context.title || 'Kettu Share').slice(0, 80)
+  const packedMessages = bundle.messages.slice(-60)
 
-  // Remember mobile choices for the next visit
-  await kettu
-    .call('storage.set', STORAGE_MOBILE_STATE_KEY, {
-      target: targetVal || (bundle.context.taskId ? `t:${bundle.context.taskId}` : bundle.context.sessionId ? `s:${bundle.context.sessionId}` : ''),
-      sessionId: bundle.context.sessionId || null,
-      taskId: bundle.context.taskId || null,
-      theme: themeChoice,
-      titleBar: titleBarChoice,
-      stampStyle: stampChoice,
-      exportMode,
-    })
-    .catch(() => {})
-
-  const resolvedBotAvatar = resolveBotAvatarDataUrl(bundle.context, prefs)
-  const cardPrefs = Object.assign({}, prefs, {
-    theme: themeChoice,
-    width: cardWidth,
-    titleBar: titleBarChoice,
-    stampStyle: stampChoice === 'none' ? 'deboss' : stampChoice,
-    showImprint: stampChoice !== 'none',
-    showTools,
-    showMeta,
-    botAvatarDataUrl: resolvedBotAvatar,
-    tableOverflow: 'auto-card',
-    codeOverflow: 'wrap',
-  })
-
-  const rangeChoice = String(values.range || (bundle.selectionSnippet ? 'snippet' : bundle.context.scenario === 'workflow' ? 'wf-outputs' : 'pair'))
-  const chosenMessages = selectMobileMessages(bundle, rangeChoice, [])
-  if (chosenMessages.length === 0) {
-    return { error: t(locale, '当前范围未匹配到消息，请换一个分享范围重试。', 'No messages matched the chosen scope.') }
+  let defaultSelectedIds = []
+  if (bundle.context.scenario === 'workflow') {
+    const outs = packedMessages.filter((m) => m.isStepOutput).map((m) => m.id)
+    defaultSelectedIds = outs.length > 0 ? outs : packedMessages.slice(-2).map((m) => m.id)
+  } else if (packedMessages.length > 0) {
+    const lastTurn = packedMessages[packedMessages.length - 1].turn
+    defaultSelectedIds = packedMessages.filter((m) => m.turn === lastTurn).map((m) => m.id)
   }
 
-  const customTitle = String(values.customTitle || values.title || '').trim()
-  const cardTitle = (customTitle || bundle.context.title || 'Kettu Share').slice(0, 80)
-  const sourceLabel =
-    bundle.context.scenario === 'workflow'
-      ? `${t(locale, '工作流', 'Workflow')} · ${bundle.context.workflowName || bundle.context.title || ''}`
-      : bundle.context.scenario === 'project'
-        ? `${t(locale, '项目', 'Project')} · ${bundle.context.projectName || bundle.context.title || ''}`
-        : `Bot · @${bundle.context.botName || 'Kettu'}`
-
-  const payload = {
+  const studioHtml = buildMobileStudioHtml({
     locale,
     title: cardTitle,
     context: bundle.context,
-    messages: chosenMessages,
-    prefs: cardPrefs,
+    messages: packedMessages,
+    defaultSelectedIds,
+    prefs: Object.assign({}, prefs, { width: 440 }),
     hostMode,
     hostTheme: lastKnownHostTheme,
-    staticExport: exportMode === 'mobile-png-artifact',
-    autoExportPng: exportMode === 'mobile-png-artifact',
-  }
+  })
 
-  const resultId = `mr-${Date.now()}`
+  const forceCreate = request.action === 'recreate-mobile-studio'
+  const artTitle = forceCreate
+    ? t(locale, `${cardTitle}（手机工作台副本）`, `${cardTitle} (Mobile Studio Copy)`)
+    : t(locale, `${cardTitle} · 手机工作台`, `${cardTitle} · Mobile Studio`)
 
-  if (exportMode === 'markdown') {
-    const md = buildMarkdownExport(payload)
-    let clipboardCopied = false
-    try {
-      await kettu.call('system.clipboard.write', md.slice(0, 500000))
-      clipboardCopied = true
-    } catch (_) {
-      clipboardCopied = false
-    }
-    await kettu.call('storage.set', STORAGE_MOBILE_RESULT_KEY, {
-      id: resultId,
-      at: Date.now(),
-      exportMode,
-      cardTitle,
-      sourceLabel,
-      width: cardWidth,
-      theme: themeChoice,
-      stampStyle: stampChoice,
-      messageCount: chosenMessages.length,
-      clipboardCopied,
-      markdownText: md.slice(0, 18500),
-    })
-    return {
-      notice: t(locale, `已生成 ${chosenMessages.length} 条消息的 Markdown`, `Markdown ready (${chosenMessages.length} messages)`),
-      open: { view: 'share-mobile-result', params: { id: resultId } },
-    }
-  }
-
-  if (exportMode === 'html') {
-    const html = buildStandaloneArtifactHtml(Object.assign({}, payload, { autoExportPng: false }))
-    const fileName = sanitizeFileName(`kettu-share-${cardTitle.slice(0, 24)}.html`, '.html')
-    const saved = await writeTextFileExport(fileName, html, bundle.context.projectKey, bundle.context.sessionId, locale)
-    if (!saved.ok) return { error: saved.error }
-    await recordRecentShare({
-      title: cardTitle,
-      fmt: 'HTML',
-      sessionId: bundle.context.sessionId || null,
-      taskId: bundle.context.taskId || null,
-      filePath: saved.path,
-    })
-    await kettu.call('storage.set', STORAGE_MOBILE_RESULT_KEY, {
-      id: resultId,
-      at: Date.now(),
-      exportMode,
-      cardTitle,
-      sourceLabel,
-      width: cardWidth,
-      theme: themeChoice,
-      stampStyle: stampChoice,
-      messageCount: chosenMessages.length,
-      filePath: saved.path,
-    })
-    return {
-      notice: t(locale, `已保存离线 HTML：${saved.path}`, `Saved offline HTML: ${saved.path}`),
-      open: { view: 'share-mobile-result', params: { id: resultId } },
-    }
-  }
-
-  // Artifact mode (`mobile-png-artifact` or `artifact`)
-  const html = buildStandaloneArtifactHtml(payload)
-  const artTitle =
-    exportMode === 'mobile-png-artifact'
-      ? t(locale, `${cardTitle}（长图出图页）`, `${cardTitle} (PNG Exporter)`)
-      : t(locale, `${cardTitle}（分享卡片）`, `${cardTitle} (Share Card)`)
-  const created = await createShareArtifact(
-    artTitle,
-    html,
-    exportMode === 'mobile-png-artifact'
-      ? 'Kettu Share mobile PNG exporter Artifact'
-      : 'Kettu Share interactive HTML Artifact',
-    bundle.context.projectKey,
-    false,
-  )
-  if (!created.ok) return { error: created.error }
-
-  // Best-effort open on desktop without ever failing mobile clients
-  if (created.artifactId) {
-    try {
-      await kettu.call('ui.openArtifact', created.artifactId)
-    } catch (_) {}
+  const result = await upsertMobileStudioArtifact({
+    targetKey: parsed.target,
+    title: artTitle,
+    html: studioHtml,
+    note: forceCreate ? 'Created copy via Kettu Share Mobile Studio' : 'Synced via Kettu Share Mobile Studio',
+    preferredProjectKey: bundle.context.projectKey,
+    contextProjectKey: getContextProjectKey(request.context),
+    forceCreate,
+  })
+  if (!result.ok) {
+    return { error: result.error || t(locale, '创建手机工作台失败', 'Failed to create Mobile Studio') }
   }
 
   await recordRecentShare({
@@ -5378,29 +6924,23 @@ async function handleMobileAction(request) {
     fmt: 'Artifact',
     sessionId: bundle.context.sessionId || null,
     taskId: bundle.context.taskId || null,
-    artifactId: created.artifactId || null,
-  })
-  await kettu.call('storage.set', STORAGE_MOBILE_RESULT_KEY, {
-    id: resultId,
-    at: Date.now(),
-    exportMode,
-    cardTitle,
-    artifactTitle: artTitle,
-    artifactId: created.artifactId || null,
-    sourceLabel,
-    width: cardWidth,
-    theme: themeChoice,
-    stampStyle: stampChoice,
-    messageCount: chosenMessages.length,
+    artifactId: result.artifactId || null,
   })
 
-  return {
-    notice:
-      exportMode === 'mobile-png-artifact'
-        ? t(locale, '已生成手机出图 Artifact！前往「产物」页打开即可一键存相册。', 'Mobile PNG Artifact ready! Open it in Artifacts to save to Photos.')
-        : t(locale, '已生成交互式分享卡片 Artifact', 'Interactive share card Artifact ready'),
-    open: { view: 'share-mobile-result', params: { id: resultId } },
-  }
+  const projLabel = result.projectName || t(locale, '当前项目', 'Current Project')
+  const notice = result.updated
+    ? t(
+        locale,
+        `已刷新「${cardTitle}」手机工作台（v${result.version}），请在「${projLabel} › 产物」中打开`,
+        `Refreshed "${cardTitle}" Mobile Studio (v${result.version}) — open in ${projLabel} › Artifacts`,
+      )
+    : t(
+        locale,
+        `已生成「${cardTitle}」手机工作台，请在「${projLabel} › 产物」中打开`,
+        `Created "${cardTitle}" Mobile Studio — open in ${projLabel} › Artifacts`,
+      )
+
+  return { notice }
 }
 
 // ============================================================================
@@ -5488,12 +7028,11 @@ kettu.on('slot.export', async (req) => {
 })
 
 kettu.on('view.data', async (req) => {
-  if (req.view === 'share-mobile') return buildMobileFallbackView(req)
-  if (req.view === 'share-mobile-result') return buildMobileResultView(req)
+  if (req.view === 'share-mobile') return buildMobileHubListView(req)
 })
 
 kettu.on('view.action', async (req) => {
-  if (req.view === 'share-mobile' || req.view === 'share-mobile-result') {
+  if (req.view === 'share-mobile') {
     return handleMobileAction(req)
   }
 })
@@ -5682,6 +7221,7 @@ kettu.on('ui.message', async ({ view, params, locale, context, frame, message })
         msg.note || 'Created by Kettu Share',
         msg.projectKey || null,
         msg.autoOpen !== false,
+        getContextProjectKey(context),
       )
       let recentShares = null
       if (res.ok) {

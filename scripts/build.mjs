@@ -3,12 +3,23 @@ import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const sharedPath = path.join(ROOT, 'src', 'shared', 'card-core.js')
+const mobileStudioPath = path.join(ROOT, 'src', 'shared', 'mobile-studio.js')
 const mainCorePath = path.join(ROOT, 'src', 'main-core.js')
 const outMainPath = path.join(ROOT, 'sh.kettu', 'main.js')
 const outUiSharedPath = path.join(ROOT, 'sh.kettu', 'ui', 'card-core.js')
 
 const sharedCode = fs.readFileSync(sharedPath, 'utf8')
+const mobileStudioCode = fs.readFileSync(mobileStudioPath, 'utf8')
 const mainCoreCode = fs.readFileSync(mainCorePath, 'utf8')
+
+// Extract pure card-core rendering subset (up to standalone HTML wrapper) for embedding in Mobile Share Studio HTML
+const runtimeMarker = '// ============================================================================\n// Standalone Offline HTML Artifact Generator'
+const markerIdx = sharedCode.indexOf(runtimeMarker)
+if (markerIdx === -1) {
+  throw new Error('Could not find Standalone Offline HTML Artifact Generator marker in src/shared/card-core.js')
+}
+const mobileStudioRuntimeSrc = sharedCode.slice(0, markerIdx).trimEnd()
+const mobileStudioRuntimeConst = `const MOBILE_STUDIO_CARD_CORE_SRC = ${JSON.stringify(mobileStudioRuntimeSrc)}`
 
 const EXPORTS_LIST = [
   'THEMES',
@@ -62,15 +73,20 @@ const EXPORTS_LIST = [
   'buildCardInnerHtml',
   'buildMarkdownExport',
   'buildStandaloneArtifactHtml',
+  'buildMobileStudioHtml',
 ]
 
 // 1. Readable single-file QuickJS script (sh.kettu/main.js)
 const mainOutput = [
   '// @ts-check',
   '/// <reference types="@kettuai/plugin-api" />',
-  '// Generated cleanly (unminified, readable) by scripts/build.mjs from src/shared/card-core.js + src/main-core.js',
+  '// Generated cleanly (unminified, readable) by scripts/build.mjs from src/shared/card-core.js + src/shared/mobile-studio.js + src/main-core.js',
   '',
   sharedCode.trimEnd(),
+  '',
+  mobileStudioRuntimeConst,
+  '',
+  mobileStudioCode.trimEnd(),
   '',
   mainCoreCode.trimEnd(),
   '',
@@ -78,9 +94,13 @@ const mainOutput = [
 
 // 2. Readable ES Module for Custom View UI & Node unit tests (sh.kettu/ui/card-core.js)
 const uiOutput = [
-  '// Generated cleanly (unminified, readable) by scripts/build.mjs from src/shared/card-core.js',
+  '// Generated cleanly (unminified, readable) by scripts/build.mjs from src/shared/card-core.js + src/shared/mobile-studio.js',
   '',
   sharedCode.trimEnd(),
+  '',
+  mobileStudioRuntimeConst,
+  '',
+  mobileStudioCode.trimEnd(),
   '',
   `export {\n  ${EXPORTS_LIST.join(',\n  ')},\n}`,
   '',
